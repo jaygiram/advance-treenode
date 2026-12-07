@@ -1,4 +1,4 @@
-import type { ListAttributeValue, ListValue, ObjectItem } from "mendix";
+import type { ListAttributeValue, ListReferenceValue, ListValue, ObjectItem } from "mendix";
 import type { FlatTreeRecord, MissingParentReference, TreeValidationResult } from "../../../core/types/TreeData";
 import type { TreeNode } from "../../../core/types/TreeNode";
 
@@ -12,9 +12,23 @@ export type FlatIdentityMapping =
           nodeIdAttribute: ListAttributeValue<string>;
       };
 
+export type FlatHierarchyMode = "attribute" | "association";
+
+export type FlatOrphanHandling = "error" | "treatAsRoot";
+
 export type FlatDatasourceInput = {
     dataSource?: ListValue;
+    /**
+     * "attribute" (default): the parent is read from `parentIdAttribute` and matched against the node ID.
+     * "association": the parent is read from `parentAssociation`; node identity is always the Mendix object GUID.
+     */
+    hierarchyMode?: FlatHierarchyMode;
     parentIdAttribute?: ListAttributeValue<string>;
+    parentAssociation?: ListReferenceValue;
+    /** A parent value that is not a record itself but should be treated as the root (attribute mode). */
+    rootParentId?: string;
+    /** What to do with nodes whose parent is not in the data source. Defaults to "error". */
+    orphanHandling?: FlatOrphanHandling;
     labelAttribute?: ListAttributeValue<string>;
     hierarchyCoverage: "complete" | "partial";
     previousRecords?: ReadonlyArray<FlatTreeRecord<never, ObjectItem>>;
@@ -36,7 +50,12 @@ export type FlatDatasourceAttributeIssue =
 export type FlatDatasourceError =
     | {
           kind: "configuration";
-          code: "MISSING_DATASOURCE" | "MISSING_PARENT_MAPPING" | "MISSING_LABEL_MAPPING" | "MISSING_NODE_ID_MAPPING";
+          code:
+              | "MISSING_DATASOURCE"
+              | "MISSING_PARENT_MAPPING"
+              | "MISSING_PARENT_ASSOCIATION_MAPPING"
+              | "MISSING_LABEL_MAPPING"
+              | "MISSING_NODE_ID_MAPPING";
       }
     | {
           kind: "datasource";

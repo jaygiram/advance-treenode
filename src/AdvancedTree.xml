@@ -7,55 +7,71 @@
     <description>updated tree node with modern ui and additional features </description>
     <icon/>
     <properties>
-        <propertyGroup caption="General">
-            <property key="sampleText" type="string" required="false">
-                <caption>Default value</caption>
-                <description>Sample text input</description>
-            </property>
-        </propertyGroup>
-        <propertyGroup caption="Data">
+                <propertyGroup caption="Data">
             <property key="dataSource" type="datasource" isList="true" required="true">
                 <caption>Data source</caption>
-                <description>List of flat records for the tree.</description>
-            </property>
-            <property key="nodeIdStrategy" type="enumeration" defaultValue="objectGuid">
-                <caption>Node ID strategy</caption>
-                <description>GUID mode uses the Mendix object GUID as the node identity. Business ID mode uses the configured Node ID attribute as the node identity.</description>
-                <enumerationValues>
-                    <enumerationValue key="objectGuid">Mendix object GUID</enumerationValue>
-                    <enumerationValue key="businessAttribute">Business ID attribute</enumerationValue>
-                </enumerationValues>
-            </property>
-            <property key="nodeIdAttribute" type="attribute" dataSource="dataSource" required="false">
-                <caption>Node ID</caption>
-                <description>Business ID attribute used only when the Node ID strategy is Business ID attribute.</description>
-                <attributeTypes>
-                    <attributeType name="String"/>
-                </attributeTypes>
-            </property>
-            <property key="parentIdAttribute" type="attribute" dataSource="dataSource" required="true">
-                <caption>Parent ID</caption>
-                <description>Parent ID must use the same identity strategy as Node ID. Only an exact empty string identifies a root node.</description>
-                <attributeTypes>
-                    <attributeType name="String"/>
-                </attributeTypes>
+                <description>List of records for the tree. Load the complete hierarchy (no paging limit).</description>
             </property>
             <property key="labelAttribute" type="attribute" dataSource="dataSource" required="true">
                 <caption>Label</caption>
-                <description>String attribute displayed as the tree node label.</description>
+                <description>String attribute displayed in the tree (hierarchy) column.</description>
                 <attributeTypes>
                     <attributeType name="String"/>
                 </attributeTypes>
             </property>
         </propertyGroup>
-        <propertyGroup caption="Tree Node configuration">
-            <property key="parentAssociation" type="association" dataSource="dataSource" required="false">
+        <propertyGroup caption="Hierarchy">
+            <property key="hierarchyMode" type="enumeration" defaultValue="association">
+                <caption>Parent is defined by</caption>
+                <description>Association: a self-reference from each item to its parent (recommended, no ID matching needed). Attribute: a string attribute on each item that holds the parent's ID.</description>
+                <enumerationValues>
+                    <enumerationValue key="association">Parent association</enumerationValue>
+                    <enumerationValue key="attribute">Parent ID attribute</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="parentAssociation" type="association" selectableObjects="dataSource" dataSource="dataSource" required="false">
                 <caption>Parent association</caption>
-                <description>Single Reference from a child object to its parent. This setting is not yet used by the runtime; hierarchy construction still uses the Parent ID attribute.</description>
+                <description>Single reference from a child object to its parent. An empty reference marks a root node.</description>
                 <associationTypes>
                     <associationType name="Reference"/>
                 </associationTypes>
             </property>
+            <property key="nodeIdStrategy" type="enumeration" defaultValue="businessAttribute">
+                <caption>Node ID strategy</caption>
+                <description>Business ID attribute: the Node ID attribute identifies each node, and the Parent ID attribute refers to it. Mendix object GUID: only use when the Parent ID attribute contains object GUIDs.</description>
+                <enumerationValues>
+                    <enumerationValue key="businessAttribute">Business ID attribute</enumerationValue>
+                    <enumerationValue key="objectGuid">Mendix object GUID</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="nodeIdAttribute" type="attribute" dataSource="dataSource" required="false">
+                <caption>Node ID</caption>
+                <description>Attribute that uniquely identifies each node (for example a part number).</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="parentIdAttribute" type="attribute" dataSource="dataSource" required="false">
+                <caption>Parent ID</caption>
+                <description>Attribute holding the Node ID of the parent. An empty string marks a root node.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="orphanHandling" type="enumeration" defaultValue="treatAsRoot">
+                <caption>If the parent is not in the data</caption>
+                <description>Show as root: nodes whose parent is not part of the data source become top-level nodes. Show an error: the tree is not rendered and the problem is listed.</description>
+                <enumerationValues>
+                    <enumerationValue key="treatAsRoot">Show as root</enumerationValue>
+                    <enumerationValue key="error">Show an error</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="rootParentId" type="string" required="false">
+                <caption>Root parent ID</caption>
+                <description>Optional. A Parent ID value that is not itself a record (for example a virtual top node) and should be treated as the root. Other missing parents still follow the setting above.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Tree Node configuration">
             <property key="headerType" type="enumeration" defaultValue="text">
                 <caption>Header type</caption>
                 <description>Text uses the existing Label attribute. Custom renders the configured node header widgets for each datasource object.</description>
@@ -87,6 +103,81 @@
             <property key="animate" type="boolean" defaultValue="false">
                 <caption>Animate</caption>
                 <description>Configure whether node expansion should be animated. Runtime behavior is unchanged until this setting is integrated.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Columns">
+            <property key="hierarchyCaption" type="textTemplate" required="false">
+                <caption>Tree column caption</caption>
+                <description>Header of the first (tree) column. Defaults to "Tree / Level".</description>
+                <translations>
+                    <translation lang="en_US">Tree / Level</translation>
+                </translations>
+            </property>
+            <property key="columns" type="object" isList="true" required="false">
+                <caption>Columns</caption>
+                <description>Extra columns shown to the right of the tree column. Leave empty to show only the tree column.</description>
+                <properties>
+                    <propertyGroup caption="Column">
+                        <property key="header" type="textTemplate" required="false">
+                            <caption>Caption</caption>
+                            <description>Column header text.</description>
+                        </property>
+                        <property key="showContentAs" type="enumeration" defaultValue="attribute">
+                            <caption>Show</caption>
+                            <description>Attribute: display one attribute. Dynamic text: build text from several values. Custom content: place any widgets in the cell.</description>
+                            <enumerationValues>
+                                <enumerationValue key="attribute">Attribute</enumerationValue>
+                                <enumerationValue key="dynamicText">Dynamic text</enumerationValue>
+                                <enumerationValue key="customContent">Custom content</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                        <property key="attribute" type="attribute" dataSource="../dataSource" required="false">
+                            <caption>Attribute</caption>
+                            <description>Value displayed with its Mendix formatting.</description>
+                            <attributeTypes>
+                                <attributeType name="AutoNumber"/>
+                                <attributeType name="Boolean"/>
+                                <attributeType name="DateTime"/>
+                                <attributeType name="Decimal"/>
+                                <attributeType name="Enum"/>
+                                <attributeType name="Integer"/>
+                                <attributeType name="Long"/>
+                                <attributeType name="String"/>
+                            </attributeTypes>
+                        </property>
+                        <property key="dynamicText" type="textTemplate" dataSource="../dataSource" required="false">
+                            <caption>Dynamic text</caption>
+                            <description>Text template evaluated for each node.</description>
+                        </property>
+                        <property key="content" type="widgets" dataSource="../dataSource" required="false">
+                            <caption>Content</caption>
+                            <description>Widgets rendered in this cell for each node.</description>
+                        </property>
+                    </propertyGroup>
+                    <propertyGroup caption="Appearance">
+                        <property key="width" type="enumeration" defaultValue="autoFill">
+                            <caption>Column width</caption>
+                            <description>Auto fill shares the remaining space. Manual uses a fixed pixel width.</description>
+                            <enumerationValues>
+                                <enumerationValue key="autoFill">Auto fill</enumerationValue>
+                                <enumerationValue key="manual">Manual</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                        <property key="size" type="integer" defaultValue="150">
+                            <caption>Width (px)</caption>
+                            <description>Used when the column width is manual.</description>
+                        </property>
+                        <property key="alignment" type="enumeration" defaultValue="left">
+                            <caption>Alignment</caption>
+                            <description>Horizontal alignment of header and cell content.</description>
+                            <enumerationValues>
+                                <enumerationValue key="left">Left</enumerationValue>
+                                <enumerationValue key="center">Center</enumerationValue>
+                                <enumerationValue key="right">Right</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                    </propertyGroup>
+                </properties>
             </property>
         </propertyGroup>
     </properties>

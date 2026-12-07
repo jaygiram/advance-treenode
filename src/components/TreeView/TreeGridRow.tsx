@@ -78,9 +78,9 @@ export function TreeGridRow<TMetadata, TSource>({
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
                         {node.level + 1}
                     </span>
-                    {!hasLabelColumn && headerContent !== undefined && (
+                    {!hasLabelColumn && (
                         <span className="advanced-tree__custom-header" data-advanced-tree-node-header="true">
-                            {headerContent}
+                            {headerContent ?? node.label}
                         </span>
                     )}
                     {node.loading && (
@@ -91,6 +91,7 @@ export function TreeGridRow<TMetadata, TSource>({
                     const value = column.getValue(node);
                     const alignment = column.align ?? "start";
                     const isNodeHeader = column.id === "label";
+                    const customCell = column.renderCell?.(node);
 
                     return (
                         <div
@@ -100,14 +101,16 @@ export function TreeGridRow<TMetadata, TSource>({
                             }`}
                             role="gridcell"
                             aria-colindex={index + 2}
-                            aria-label={`${column.title}: ${value}`}
-                            title={value}
+                            aria-label={column.renderCell === undefined ? `${column.title}: ${value}` : undefined}
+                            title={value === "" ? undefined : value}
                             data-advanced-tree-node-header={isNodeHeader ? "true" : undefined}
                         >
                             {isNodeHeader && headerContent !== undefined ? (
                                 <div className="advanced-tree__custom-header">{headerContent}</div>
-                            ) : (
+                            ) : column.renderCell === undefined ? (
                                 value
+                            ) : (
+                                customCell
                             )}
                         </div>
                     );

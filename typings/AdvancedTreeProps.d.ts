@@ -3,33 +3,77 @@
  * WARNING: All changes made to this file will be overwritten
  * @author Mendix Widgets Framework Team
  */
-import { ListAttributeValue, ListReferenceValue, ListValue, ListWidgetValue } from "mendix";
+import {
+    DynamicValue,
+    ListAttributeValue,
+    ListExpressionValue,
+    ListReferenceValue,
+    ListValue,
+    ListWidgetValue
+} from "mendix";
 import { ComponentType, CSSProperties, ReactNode } from "react";
+import { Big } from "big.js";
 
-export type NodeIdStrategyEnum = "objectGuid" | "businessAttribute";
+export type HierarchyModeEnum = "association" | "attribute";
+
+export type NodeIdStrategyEnum = "businessAttribute" | "objectGuid";
+
+export type OrphanHandlingEnum = "treatAsRoot" | "error";
 
 export type HeaderTypeEnum = "text" | "custom";
 
 export type OpenNodeWhenEnum = "header" | "icon";
+
+export type ShowContentAsEnum = "attribute" | "dynamicText" | "customContent";
+
+export type WidthEnum = "autoFill" | "manual";
+
+export type AlignmentEnum = "left" | "center" | "right";
+
+export interface ColumnsType {
+    header?: DynamicValue<string>;
+    showContentAs: ShowContentAsEnum;
+    attribute?: ListAttributeValue<Big | boolean | Date | string>;
+    dynamicText?: ListExpressionValue<string>;
+    content?: ListWidgetValue;
+    width: WidthEnum;
+    size: number;
+    alignment: AlignmentEnum;
+}
+
+export interface ColumnsPreviewType {
+    header: string;
+    showContentAs: ShowContentAsEnum;
+    attribute: string;
+    dynamicText: string;
+    content: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
+    width: WidthEnum;
+    size: number | null;
+    alignment: AlignmentEnum;
+}
 
 export interface AdvancedTreeContainerProps {
     name: string;
     class: string;
     style?: CSSProperties;
     tabIndex?: number;
-    sampleText: string;
     dataSource: ListValue;
+    labelAttribute: ListAttributeValue<string>;
+    hierarchyMode: HierarchyModeEnum;
+    parentAssociation?: ListReferenceValue;
     nodeIdStrategy: NodeIdStrategyEnum;
     nodeIdAttribute?: ListAttributeValue<string>;
-    parentIdAttribute: ListAttributeValue<string>;
-    labelAttribute: ListAttributeValue<string>;
-    parentAssociation?: ListReferenceValue;
+    parentIdAttribute?: ListAttributeValue<string>;
+    orphanHandling: OrphanHandlingEnum;
+    rootParentId: string;
     headerType: HeaderTypeEnum;
     customHeader?: ListWidgetValue;
     expandedContent?: ListWidgetValue;
     openNodeWhen: OpenNodeWhenEnum;
     startExpanded: boolean;
     animate: boolean;
+    hierarchyCaption?: DynamicValue<string>;
+    columns: ColumnsType[];
 }
 
 export interface AdvancedTreePreviewProps {
@@ -43,17 +87,21 @@ export interface AdvancedTreePreviewProps {
     readOnly: boolean;
     renderMode: "design" | "xray" | "structure";
     translate: (text: string) => string;
-    sampleText: string;
     dataSource: {} | { caption: string } | { type: string } | null;
+    labelAttribute: string;
+    hierarchyMode: HierarchyModeEnum;
+    parentAssociation: string;
     nodeIdStrategy: NodeIdStrategyEnum;
     nodeIdAttribute: string;
     parentIdAttribute: string;
-    labelAttribute: string;
-    parentAssociation: string;
+    orphanHandling: OrphanHandlingEnum;
+    rootParentId: string;
     headerType: HeaderTypeEnum;
     customHeader: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
     expandedContent: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
     openNodeWhen: OpenNodeWhenEnum;
     startExpanded: boolean;
     animate: boolean;
+    hierarchyCaption: string;
+    columns: ColumnsPreviewType[];
 }

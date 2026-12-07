@@ -99,29 +99,109 @@ export type PreviewProps =
     | SelectableProps
     | DatasourceProps;
 
+const ATTRIBUTE_MODE_ONLY_PROPERTIES = ["nodeIdStrategy", "nodeIdAttribute", "parentIdAttribute", "rootParentId"];
+
 export function getProperties(
     values: AdvancedTreePreviewProps,
     defaultProperties: Properties /* , target: Platform*/
 ): Properties {
+    const hidden = new Set<string>();
+    if (values.hierarchyMode === "association") {
+        ATTRIBUTE_MODE_ONLY_PROPERTIES.forEach(key => hidden.add(key));
+    } else {
+        hidden.add("parentAssociation");
+        if (values.nodeIdStrategy !== "businessAttribute") {
+            hidden.add("nodeIdAttribute");
+        }
+    }
+    if (values.headerType !== "custom") {
+        hidden.add("customHeader");
+    }
+
     return defaultProperties.map(group => ({
         ...group,
-        properties: group.properties?.filter(
-            property => property.key !== "customHeader" || values.headerType === "custom"
-        )
+        properties: group.properties
+            ?.filter(property => !hidden.has(property.key))
+            .map(property =>
+                property.key === "columns"
+                    ? {
+                          ...property,
+                          objects: property.objects?.map((object, index) => ({
+                              ...object,
+                              properties: filterColumnProperties(object.properties, values.columns[index])
+                          }))
+                      }
+                    : property
+            )
+    }));
+}
+
+function filterColumnProperties(
+    groups: PropertyGroup[],
+    column: AdvancedTreePreviewProps["columns"][number] | undefined
+): PropertyGroup[] {
+    if (column === undefined) {
+        return groups;
+    }
+
+    const hidden = new Set<string>(["attribute", "dynamicText", "content"]);
+    hidden.delete(column.showContentAs === "customContent" ? "content" : column.showContentAs);
+    if (column.width !== "manual") {
+        hidden.add("size");
+    }
+    return groups.map(group => ({
+        ...group,
+        properties: group.properties?.filter(property => !hidden.has(property.key))
     }));
 }
 
 export function check(values: AdvancedTreePreviewProps): Problem[] {
-    if (values.nodeIdStrategy === "businessAttribute" && !values.nodeIdAttribute) {
-        return [
-            {
+    const problems: Problem[] = [];
+
+    if (values.hierarchyMode === "association") {
+        if (!values.parentAssociation) {
+            problems.push({
+                property: "parentAssociation",
+                severity: "error",
+                message: "Select the Parent association, or switch to the Parent ID attribute mode."
+            });
+        }
+    } else {
+        if (!values.parentIdAttribute) {
+            problems.push({
+                property: "parentIdAttribute",
+                severity: "error",
+                message: "Select the Parent ID attribute, or switch to the Parent association mode."
+            });
+        }
+        if (values.nodeIdStrategy === "businessAttribute" && !values.nodeIdAttribute) {
+            problems.push({
                 property: "nodeIdAttribute",
                 severity: "error",
                 message: "Configure a Node ID attribute when using the Business ID attribute strategy."
-            }
-        ];
+            });
+        }
+        if (values.nodeIdStrategy === "objectGuid") {
+            problems.push({
+                property: "nodeIdStrategy",
+                severity: "warning",
+                message:
+                    "With the GUID strategy the Parent ID attribute must contain Mendix object GUIDs. If it holds business IDs such as part numbers, choose the Business ID attribute strategy."
+            });
+        }
     }
-    return [];
+
+    values.columns.forEach((column, index) => {
+        if (column.showContentAs === "attribute" && !column.attribute) {
+            problems.push({
+                property: `columns/${index}/attribute`,
+                severity: "error",
+                message: `Column ${index + 1}: select an attribute, or change what the column shows.`
+            });
+        }
+    });
+
+    return problems;
 }
 
 export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolean, _version: number[]): PreviewProps {

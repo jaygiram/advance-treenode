@@ -19,7 +19,12 @@ export interface TreeGridColumn<TMetadata = unknown, TSource = unknown> {
     width: number;
     minWidth?: number;
     align?: "start" | "center" | "end";
+    /** Share the remaining horizontal space instead of using a fixed width. `width` then acts as the minimum. */
+    flexible?: boolean;
+    /** Plain-text value, used for the cell title and accessible name. */
     getValue: (node: TreeNode<TMetadata, TSource>) => string;
+    /** Optional custom cell content. When set, it replaces the text from `getValue`. */
+    renderCell?: (node: TreeNode<TMetadata, TSource>) => ReactNode;
 }
 
 export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {

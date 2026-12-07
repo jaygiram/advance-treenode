@@ -1,165 +1,139 @@
 import { CSSProperties, ReactElement } from "react";
+import type { AdvancedTreePreviewProps } from "../typings/AdvancedTreeProps";
 
 type PreviewGridStyle = CSSProperties & { "--advanced-tree-grid-columns": string };
 
-const PREVIEW_GRID_STYLE: PreviewGridStyle = {
-    "--advanced-tree-grid-columns":
-        "minmax(260px, 320px) minmax(110px, 140px) minmax(120px, 160px) minmax(240px, 340px) minmax(110px, 130px) minmax(130px, 160px)"
-};
+const DEFAULT_HIERARCHY_CAPTION = "Tree / Level";
+const AUTO_FILL_MIN_WIDTH = 120;
+const MIN_MANUAL_WIDTH = 40;
+const PREVIEW_ROWS: ReadonlyArray<{ level: number; expanded: boolean }> = [
+    { level: 1, expanded: true },
+    { level: 2, expanded: false },
+    { level: 2, expanded: false },
+    { level: 1, expanded: false }
+];
 
-interface PreviewRowProps {
-    level: number;
-    expanded?: boolean;
-    partId: string;
-    parentPartId: string;
-    description: string;
-    priceBasis: string;
-    commodity: string;
-    customHeaderPreview?: boolean;
+type PreviewColumn = AdvancedTreePreviewProps["columns"][number];
+
+function getColumnTitle(column: PreviewColumn, index: number): string {
+    return column.header.trim() === "" ? `Column ${index + 1}` : column.header;
 }
 
-function PreviewRow({
-    level,
-    expanded = false,
-    partId,
-    parentPartId,
-    description,
-    priceBasis,
-    commodity,
-    customHeaderPreview = false
-}: PreviewRowProps): ReactElement {
-    return (
-        <div
-            className="advanced-tree__row advanced-tree__preview-row"
-            role="row"
-            aria-level={level}
-            aria-expanded={expanded || undefined}
-        >
-            <div className="advanced-tree__hierarchy-cell" role="gridcell" aria-colindex={1}>
-                <span className="advanced-tree__indentation" aria-hidden="true">
-                    {Array.from({ length: level - 1 }, (_, index) => (
-                        <span key={index} className="advanced-tree__indent" />
-                    ))}
-                </span>
-                {expanded ? (
-                    <button
-                        type="button"
-                        className="advanced-tree__toggle"
-                        aria-label={`Collapse ${partId}`}
-                        aria-expanded="true"
-                        tabIndex={-1}
-                    />
-                ) : (
-                    <span className="advanced-tree__toggle-placeholder" aria-hidden="true" />
-                )}
-                <span className="advanced-tree__level" title={`Level ${level}`}>
-                    {level}
-                </span>
-            </div>
-            {[partId, parentPartId, description, priceBasis, commodity].map((value, index) => (
-                <div
-                    key={index}
-                    className="advanced-tree__cell"
-                    role="gridcell"
-                    aria-colindex={index + 2}
-                    title={value}
-                >
-                    {index === 2 && customHeaderPreview ? (
-                        <div className="advanced-tree__custom-header">
-                            <span>{value}</span>
-                            <span className="advanced-tree__preview-header-widget">Details</span>
-                            <span className="advanced-tree__preview-header-widget">Actions</span>
-                        </div>
-                    ) : (
-                        value
-                    )}
-                </div>
-            ))}
-        </div>
-    );
+function getCellPlaceholder(column: PreviewColumn): string {
+    switch (column.showContentAs) {
+        case "customContent":
+            return "Custom content";
+        case "dynamicText":
+            return "Dynamic text";
+        default:
+            // Attribute paths look like "Module.Entity.Attribute"; the attribute name is the useful part.
+            return column.attribute === "" ? "Attribute" : column.attribute.split(".").pop() ?? column.attribute;
+    }
 }
 
-export function preview(): ReactElement {
+function getGridTemplate(columns: AdvancedTreePreviewProps["columns"]): string {
+    return [
+        "minmax(260px, 320px)",
+        ...columns.map(column =>
+            column.width === "manual"
+                ? `minmax(${Math.max(MIN_MANUAL_WIDTH, column.size ?? 150)}px, ${Math.max(
+                      MIN_MANUAL_WIDTH,
+                      column.size ?? 150
+                  )}px)`
+                : `minmax(${AUTO_FILL_MIN_WIDTH}px, 1fr)`
+        )
+    ].join(" ");
+}
+
+function getAlignmentClass(alignment: PreviewColumn["alignment"]): string {
+    return alignment === "right" ? "end" : alignment === "center" ? "center" : "start";
+}
+
+export function preview(props: AdvancedTreePreviewProps): ReactElement {
+    const gridStyle: PreviewGridStyle = { "--advanced-tree-grid-columns": getGridTemplate(props.columns) };
+    const hierarchyCaption = props.hierarchyCaption.trim() === "" ? DEFAULT_HIERARCHY_CAPTION : props.hierarchyCaption;
+    const hierarchyMode = props.hierarchyMode === "association" ? "Parent association" : "Parent ID attribute";
+
     return (
         <div className="advanced-tree__grid advanced-tree__preview">
             <div className="advanced-tree__viewport" role="treegrid" aria-label="Advanced Tree grid preview">
-                <div className="advanced-tree__content" style={PREVIEW_GRID_STYLE}>
+                <div className="advanced-tree__content" style={gridStyle}>
                     <div className="advanced-tree__header-group" role="rowgroup">
                         <div className="advanced-tree__header-row" role="row">
-                            {[
-                                "Tree / Level",
-                                "Part ID",
-                                "Parent Part ID",
-                                "Part Description",
-                                "Price Basis",
-                                "Commodity"
-                            ].map((title, index) => (
+                            <div
+                                className="advanced-tree__header-cell advanced-tree__hierarchy-header"
+                                role="columnheader"
+                                aria-colindex={1}
+                            >
+                                {hierarchyCaption}
+                            </div>
+                            {props.columns.map((column, index) => (
                                 <div
-                                    key={title}
-                                    className="advanced-tree__header-cell"
+                                    key={index}
+                                    className={`advanced-tree__header-cell advanced-tree__header-cell--${getAlignmentClass(
+                                        column.alignment
+                                    )}`}
                                     role="columnheader"
-                                    aria-colindex={index + 1}
-                                    title={title}
+                                    aria-colindex={index + 2}
                                 >
-                                    {title}
+                                    {getColumnTitle(column, index)}
                                 </div>
                             ))}
                         </div>
                     </div>
                     <div className="advanced-tree__body" role="rowgroup">
-                        <PreviewRow
-                            level={1}
-                            expanded
-                            partId="ASM-001"
-                            parentPartId="-"
-                            description="Powertrain assembly"
-                            priceBasis="EA"
-                            commodity="Powertrain"
-                            customHeaderPreview
-                        />
-                        <div
-                            className="advanced-tree__expanded-row advanced-tree__expanded-row--grid"
-                            role="presentation"
-                        >
+                        {PREVIEW_ROWS.map((row, rowIndex) => (
                             <div
-                                className="advanced-tree__expanded-content"
-                                role="group"
-                                aria-label="Expanded node content preview"
+                                key={rowIndex}
+                                className="advanced-tree__row advanced-tree__preview-row"
+                                role="row"
+                                aria-level={row.level}
+                                aria-expanded={row.expanded || undefined}
                             >
-                                <strong>Expanded node content</strong>
-                                <div className="advanced-tree__custom-header">
-                                    <span className="advanced-tree__preview-header-widget">Specifications</span>
-                                    <span className="advanced-tree__preview-header-widget">Related information</span>
+                                <div className="advanced-tree__hierarchy-cell" role="gridcell" aria-colindex={1}>
+                                    <span className="advanced-tree__indentation" aria-hidden="true">
+                                        {Array.from({ length: row.level - 1 }, (_, level) => (
+                                            <span key={level} className="advanced-tree__indent" />
+                                        ))}
+                                    </span>
+                                    {row.expanded ? (
+                                        <button
+                                            type="button"
+                                            className="advanced-tree__toggle"
+                                            aria-label="Collapse"
+                                            aria-expanded="true"
+                                            tabIndex={-1}
+                                        />
+                                    ) : (
+                                        <span className="advanced-tree__toggle-placeholder" aria-hidden="true" />
+                                    )}
+                                    <span className="advanced-tree__level">{row.level}</span>
+                                    <span className="advanced-tree__custom-header">
+                                        {props.headerType === "custom" ? "Custom node header" : "Label"}
+                                    </span>
                                 </div>
+                                {props.columns.map((column, index) => (
+                                    <div
+                                        key={index}
+                                        className={`advanced-tree__cell advanced-tree__cell--${getAlignmentClass(
+                                            column.alignment
+                                        )}`}
+                                        role="gridcell"
+                                        aria-colindex={index + 2}
+                                    >
+                                        {getCellPlaceholder(column)}
+                                    </div>
+                                ))}
                             </div>
-                        </div>
-                        <PreviewRow
-                            level={2}
-                            expanded
-                            partId="ENG-100"
-                            parentPartId="ASM-001"
-                            description="Engine assembly"
-                            priceBasis="EA"
-                            commodity="Powertrain"
-                        />
-                        <PreviewRow
-                            level={3}
-                            partId="ENG-110"
-                            parentPartId="ENG-100"
-                            description="High-strength fastener for the upper engine casing assembly"
-                            priceBasis="EA"
-                            commodity="Fasteners"
-                        />
-                        <PreviewRow
-                            level={2}
-                            partId="TRN-200"
-                            parentPartId="ASM-001"
-                            description="Transmission assembly"
-                            priceBasis="EA"
-                            commodity="Driveline"
-                        />
+                        ))}
                     </div>
                 </div>
+            </div>
+            <div className="advanced-tree__preview-footnote">
+                {hierarchyMode} ·{" "}
+                {props.orphanHandling === "treatAsRoot"
+                    ? "missing parents shown as roots"
+                    : "missing parents are errors"}
             </div>
         </div>
     );

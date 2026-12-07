@@ -75,7 +75,7 @@ export function TreeView<TMetadata, TSource>({
         ...gridColumns.map(column => {
             const width = Math.max(1, column.width);
             const minWidth = Math.min(width, Math.max(1, column.minWidth ?? Math.min(width, 96)));
-            return `minmax(${minWidth}px, ${width}px)`;
+            return column.flexible === true ? `minmax(${width}px, 1fr)` : `minmax(${minWidth}px, ${width}px)`;
         })
     ].join(" ");
     const gridStyle: TreeGridStyle = { "--advanced-tree-grid-columns": gridTemplateColumns };

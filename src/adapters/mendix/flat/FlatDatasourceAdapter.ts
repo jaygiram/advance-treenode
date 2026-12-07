@@ -1,5 +1,5 @@
 import { buildTreeFromFlatRecords, validateFlatTreeRecords } from "../../../core/utils";
-import type { EditableValue, ObjectItem } from "mendix";
+import type { DynamicValue, EditableValue, ObjectItem } from "mendix";
 import type { FlatTreeRecord, TreeValidationResult } from "../../../core/types/TreeData";
 import type {
     FlatAttributeField,
@@ -82,18 +82,23 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
         return configurationResult(isComplete, page, configurationErrors);
     }
 
+    const isAssociationMode = input.hierarchyMode === "association";
     const parentIdAttribute = input.parentIdAttribute;
+    const parentAssociation = input.parentAssociation;
     const labelAttribute = input.labelAttribute;
-    const nodeIdReader = input.strategy === "businessAttribute" ? input.nodeIdAttribute?.get : undefined;
+    // Association mode always identifies nodes by Mendix object GUID, because the parent reference resolves to a GUID.
+    const nodeIdReader =
+        !isAssociationMode && input.strategy === "businessAttribute" ? input.nodeIdAttribute?.get : undefined;
     if (
-        parentIdAttribute === undefined ||
         labelAttribute === undefined ||
-        (input.strategy === "businessAttribute" && nodeIdReader === undefined)
+        (isAssociationMode ? parentAssociation === undefined : parentIdAttribute === undefined) ||
+        (!isAssociationMode && input.strategy === "businessAttribute" && nodeIdReader === undefined)
     ) {
         return configurationResult(isComplete, page, getConfigurationErrors(input));
     }
 
-    const parentIdReader = parentIdAttribute.get;
+    const parentIdReader = parentIdAttribute?.get;
+    const parentReferenceReader = parentAssociation?.get;
     const labelReader = labelAttribute.get;
     const records: Array<FlatTreeRecord<never, ObjectItem>> = [];
     const diagnostics: FlatDatasourceAttributeIssue[] = [];
@@ -105,7 +110,11 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
             nodeIdReader === undefined
                 ? ({ status: "available", value: item.id } as const)
                 : readAttribute(nodeIdReader, item);
-        const parentIdRead = readAttribute(parentIdReader, item);
+        const parentIdRead = isAssociationMode
+            ? readParentReference(parentReferenceReader, item)
+            : parentIdReader === undefined
+            ? ({ status: "unavailable" } as const)
+            : readAttribute(parentIdReader, item);
         const labelRead = readAttribute(labelReader, item);
         const reads: Array<{ field: FlatAttributeField; read: AttributeRead }> = [
             { field: "nodeId", read: nodeIdRead },
@@ -199,12 +208,13 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
         };
     }
 
-    const validation = validateFlatTreeRecords(records);
+    const normalizedRecords = normalizeOrphans(records, input.orphanHandling ?? "error", input.rootParentId);
+    const validation = validateFlatTreeRecords(normalizedRecords);
     if (!validation.isValid) {
         return {
             dataSourceStatus: "available",
             completeness: "complete",
-            records,
+            records: normalizedRecords,
             staleRecords: [],
             diagnostics: [],
             errors: toHierarchyErrors(validation),
@@ -216,25 +226,33 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
     return {
         dataSourceStatus: "available",
         completeness: "complete",
-        records,
+        records: normalizedRecords,
         staleRecords: [],
         diagnostics: [],
         errors: [],
         buildStatus: "ready",
         validation,
-        tree: buildTreeFromFlatRecords(records)
+        tree: buildTreeFromFlatRecords(normalizedRecords)
     };
 }
 
 function getConfigurationErrors(input: FlatDatasourceInput): FlatDatasourceError[] {
     const errors: FlatDatasourceError[] = [];
-    if (input.parentIdAttribute === undefined) {
+    if (input.hierarchyMode === "association") {
+        if (input.parentAssociation === undefined) {
+            errors.push({ kind: "configuration", code: "MISSING_PARENT_ASSOCIATION_MAPPING" });
+        }
+    } else if (input.parentIdAttribute === undefined) {
         errors.push({ kind: "configuration", code: "MISSING_PARENT_MAPPING" });
     }
     if (input.labelAttribute === undefined) {
         errors.push({ kind: "configuration", code: "MISSING_LABEL_MAPPING" });
     }
-    if (input.strategy === "businessAttribute" && input.nodeIdAttribute === undefined) {
+    if (
+        input.hierarchyMode !== "association" &&
+        input.strategy === "businessAttribute" &&
+        input.nodeIdAttribute === undefined
+    ) {
         errors.push({ kind: "configuration", code: "MISSING_NODE_ID_MAPPING" });
     }
     return errors;
@@ -273,6 +291,50 @@ function readAttribute(attribute: AttributeReader, item: ObjectItem): AttributeR
         return value.value === undefined ? { status: "missing-value" } : { status: "available", value: value.value };
     }
     return value.status === LOADING_STATUS ? { status: "loading" } : { status: "unavailable" };
+}
+
+/**
+ * Reads the parent reference of an item and converts it to the parent's object GUID.
+ * An empty reference is a valid root and is reported as an empty string.
+ */
+function readParentReference(
+    reader: ((item: ObjectItem) => DynamicValue<ObjectItem>) | undefined,
+    item: ObjectItem
+): AttributeRead {
+    if (reader === undefined) {
+        return { status: "unavailable" };
+    }
+    const reference = reader(item);
+    if (reference.status === AVAILABLE_STATUS) {
+        return { status: "available", value: reference.value?.id ?? "" };
+    }
+    return reference.status === LOADING_STATUS ? { status: "loading" } : { status: "unavailable" };
+}
+
+/**
+ * Promotes nodes whose parent is not part of the data to root nodes.
+ * - A parent value equal to `rootParentId` (and not itself a record) is always treated as the root.
+ * - With "treatAsRoot", every other missing parent is promoted as well.
+ * Duplicate IDs, self-parents and cycles are never altered, so they are still reported.
+ */
+function normalizeOrphans(
+    records: ReadonlyArray<FlatTreeRecord<never, ObjectItem>>,
+    orphanHandling: "error" | "treatAsRoot",
+    rootParentId: string | undefined
+): ReadonlyArray<FlatTreeRecord<never, ObjectItem>> {
+    const trimmedRootParentId = rootParentId?.trim();
+    if (orphanHandling === "error" && (trimmedRootParentId === undefined || trimmedRootParentId === "")) {
+        return records;
+    }
+
+    const knownIds = new Set(records.map(record => record.id));
+    return records.map(record => {
+        if (record.parentId === null || knownIds.has(record.parentId)) {
+            return record;
+        }
+        const isConfiguredRoot = trimmedRootParentId !== undefined && record.parentId === trimmedRootParentId;
+        return isConfiguredRoot || orphanHandling === "treatAsRoot" ? { ...record, parentId: null } : record;
+    });
 }
 
 function toAttributeError(

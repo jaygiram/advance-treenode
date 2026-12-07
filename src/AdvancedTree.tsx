@@ -11,33 +11,13 @@ import {
     type FlatDatasourceResult,
     type FlatIdentityMapping
 } from "./adapters/mendix/flat";
-import { AdvancedTreeContainerProps } from "../typings/AdvancedTreeProps";
+import { AdvancedTreeContainerProps, ColumnsType } from "../typings/AdvancedTreeProps";
 
 import "./ui/AdvancedTree.css";
 
-const TREE_GRID_COLUMNS: ReadonlyArray<TreeGridColumn<never, ObjectItem>> = [
-    {
-        id: "node-id",
-        title: "Node ID",
-        width: 180,
-        minWidth: 140,
-        getValue: node => node.id
-    },
-    {
-        id: "parent-id",
-        title: "Parent ID",
-        width: 180,
-        minWidth: 140,
-        getValue: node => node.parentId ?? "-"
-    },
-    {
-        id: "label",
-        title: "Label",
-        width: 360,
-        minWidth: 240,
-        getValue: node => node.label
-    }
-];
+const DEFAULT_HIERARCHY_CAPTION = "Tree / Level";
+const AUTO_FILL_MIN_WIDTH = 120;
+const MIN_MANUAL_WIDTH = 40;
 
 type SnapshotRecords = NonNullable<FlatDatasourceInput["previousRecords"]>;
 
@@ -49,9 +29,15 @@ interface AcceptedDatasourceSnapshot {
 
 export function AdvancedTree(props: AdvancedTreeContainerProps): ReactElement {
     const configurationKey = JSON.stringify([
-        props.nodeIdStrategy,
-        props.nodeIdStrategy === "businessAttribute" ? props.nodeIdAttribute?.id ?? null : null,
-        props.parentIdAttribute?.id ?? null,
+        props.hierarchyMode,
+        props.hierarchyMode === "association" ? props.parentAssociation?.id ?? null : null,
+        props.hierarchyMode === "attribute" ? props.nodeIdStrategy : null,
+        props.hierarchyMode === "attribute" && props.nodeIdStrategy === "businessAttribute"
+            ? props.nodeIdAttribute?.id ?? null
+            : null,
+        props.hierarchyMode === "attribute" ? props.parentIdAttribute?.id ?? null : null,
+        props.hierarchyMode === "attribute" ? props.rootParentId : null,
+        props.orphanHandling,
         props.labelAttribute?.id ?? null
     ]);
 
@@ -59,6 +45,11 @@ export function AdvancedTree(props: AdvancedTreeContainerProps): ReactElement {
 }
 
 function FlatDatasourceTree({ props }: { props: AdvancedTreeContainerProps }): ReactElement {
+    // The parent association resolves to Mendix object GUIDs, so nodes are always identified by GUID in that mode.
+    if (props.hierarchyMode === "association") {
+        return <ConfiguredFlatDatasourceTree props={props} identityMapping={{ strategy: "objectGuid" }} />;
+    }
+
     if (props.nodeIdStrategy === "businessAttribute") {
         if (props.nodeIdAttribute === undefined) {
             return (
@@ -106,11 +97,16 @@ function ConfiguredFlatDatasourceTree({
             : "partial";
     const commonInput = {
         dataSource,
+        hierarchyMode: props.hierarchyMode,
         parentIdAttribute,
+        parentAssociation: props.parentAssociation,
+        rootParentId: props.rootParentId,
+        orphanHandling: props.orphanHandling,
         labelAttribute,
         hierarchyCoverage,
         previousRecords: acceptedSnapshot?.records
     };
+    const gridColumns = toGridColumns(props.columns);
     const result =
         identityMapping.strategy === "businessAttribute"
             ? adaptFlatDatasource({
@@ -159,8 +155,8 @@ function ConfiguredFlatDatasourceTree({
                 <TreeView
                     engine={acceptedSnapshot.engine}
                     layout="grid"
-                    hierarchyColumnTitle="Tree / Level"
-                    columns={TREE_GRID_COLUMNS}
+                    hierarchyColumnTitle={props.hierarchyCaption?.value ?? DEFAULT_HIERARCHY_CAPTION}
+                    columns={gridColumns}
                     openNodeWhen={props.openNodeWhen}
                     renderNodeHeader={
                         customHeader === undefined
@@ -182,6 +178,44 @@ function ConfiguredFlatDatasourceTree({
             )}
         </div>
     );
+}
+
+function toGridColumns(columns: ColumnsType[]): ReadonlyArray<TreeGridColumn<never, ObjectItem>> {
+    return columns.map((column, index): TreeGridColumn<never, ObjectItem> => {
+        const isManualWidth = column.width === "manual";
+        const common = {
+            id: `column-${index}`,
+            title: column.header?.value ?? "",
+            width: isManualWidth ? Math.max(MIN_MANUAL_WIDTH, column.size) : AUTO_FILL_MIN_WIDTH,
+            flexible: !isManualWidth,
+            align: toGridAlignment(column.alignment)
+        } as const;
+
+        switch (column.showContentAs) {
+            case "dynamicText":
+                return {
+                    ...common,
+                    getValue: node =>
+                        node.source === undefined ? "" : column.dynamicText?.get(node.source).value ?? ""
+                };
+            case "customContent":
+                return {
+                    ...common,
+                    getValue: () => "",
+                    renderCell: node => (node.source === undefined ? undefined : column.content?.get(node.source))
+                };
+            default:
+                return {
+                    ...common,
+                    getValue: node =>
+                        node.source === undefined ? "" : column.attribute?.get(node.source).displayValue ?? ""
+                };
+        }
+    });
+}
+
+function toGridAlignment(alignment: ColumnsType["alignment"]): "start" | "center" | "end" {
+    return alignment === "right" ? "end" : alignment === "center" ? "center" : "start";
 }
 
 function getNormalizedSnapshotKey(records: SnapshotRecords, hasExpandedContent: boolean): string {
@@ -248,6 +282,8 @@ function formatDatasourceError(error: FlatDatasourceError): string {
                     return "A Node ID mapping is required for the selected identity strategy.";
                 case "MISSING_PARENT_MAPPING":
                     return "A Parent ID mapping is required.";
+                case "MISSING_PARENT_ASSOCIATION_MAPPING":
+                    return "A Parent association is required.";
                 case "MISSING_LABEL_MAPPING":
                     return "A Label mapping is required.";
             }

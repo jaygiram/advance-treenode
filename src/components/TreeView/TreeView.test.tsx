@@ -473,3 +473,79 @@ describe("TreeView grid layout", () => {
         }
     });
 });
+
+describe("TreeView configurable grid columns", () => {
+    const records: FlatTreeRecord[] = [
+        { id: "root", parentId: null, label: "Battery", expanded: true },
+        { id: "child", parentId: "root", label: "Cell" }
+    ];
+
+    it("shows the node label in the hierarchy cell when no label column is configured", () => {
+        const tree = mountTree(createEngine(records), { layout: "grid" });
+
+        try {
+            const hierarchyCell = getRow(tree.container, "root").querySelector(".advanced-tree__hierarchy-cell");
+            assert.ok(hierarchyCell?.textContent?.includes("Battery"));
+            assert.ok(getRow(tree.container, "child").textContent?.includes("Cell"));
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("renders custom cell content without overriding its accessible name", () => {
+        const columns = [
+            {
+                id: "column-0",
+                title: "Actions",
+                width: 120,
+                getValue: () => "",
+                renderCell: (node: { id: string }) => createElement("button", { type: "button" }, `Open ${node.id}`)
+            }
+        ];
+        const tree = mountTree(createEngine(records), { layout: "grid", columns });
+
+        try {
+            const cell = getRow(tree.container, "root").querySelector('[aria-colindex="2"]');
+            assert.equal(cell?.querySelector("button")?.textContent, "Open root");
+            assert.equal(cell?.getAttribute("aria-label"), null);
+            assert.equal(cell?.getAttribute("title"), null);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("keeps plain text cells labelled and titled", () => {
+        const columns = [
+            { id: "column-0", title: "Part", width: 120, getValue: (node: { id: string }) => `P-${node.id}` }
+        ];
+        const tree = mountTree(createEngine(records), { layout: "grid", columns });
+
+        try {
+            const cell = getRow(tree.container, "root").querySelector('[aria-colindex="2"]');
+            assert.equal(cell?.textContent, "P-root");
+            assert.equal(cell?.getAttribute("aria-label"), "Part: P-root");
+            assert.equal(cell?.getAttribute("title"), "P-root");
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("lets flexible columns share remaining space while fixed columns keep their width", () => {
+        const columns = [
+            { id: "a", title: "A", width: 120, flexible: true, getValue: () => "" },
+            { id: "b", title: "B", width: 90, getValue: () => "" }
+        ];
+        const tree = mountTree(createEngine(records), { layout: "grid", columns });
+
+        try {
+            const content = tree.container.querySelector(".advanced-tree__content");
+            assert.ok(content instanceof dom.window.HTMLElement);
+            assert.equal(
+                content.style.getPropertyValue("--advanced-tree-grid-columns"),
+                "minmax(260px, 320px) minmax(120px, 1fr) minmax(90px, 90px)"
+            );
+        } finally {
+            unmountTree(tree);
+        }
+    });
+});

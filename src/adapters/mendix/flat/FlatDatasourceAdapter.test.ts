@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import type { EditableValue, GUID, ListAttributeValue, ListValue, ObjectItem } from "mendix";
+import type { EditableValue, GUID, ListAttributeValue, ListReferenceValue, ListValue, ObjectItem } from "mendix";
 import { adaptFlatDatasource } from "./FlatDatasourceAdapter";
 import type { FlatDatasourceInput, FlatDatasourceResult } from "./FlatDatasource.types";
 
@@ -404,5 +404,207 @@ describe("Mendix flat datasource adapter", () => {
         assert.equal(whitespace.buildStatus, "invalid");
         assert.equal(whitespace.records[0].parentId, " ");
         assert.ok(whitespace.errors.some(error => error.kind === "hierarchy" && error.code === "MISSING_PARENT"));
+    });
+});
+
+function association(
+    parents: ReadonlyMap<string, { status: "available" | "loading" | "unavailable"; value?: ObjectItem }>
+): ListReferenceValue {
+    return {
+        get: (item: ObjectItem) => parents.get(item.id) ?? { status: "available", value: undefined }
+    } as unknown as ListReferenceValue;
+}
+
+function businessInput(
+    ids: readonly string[],
+    parentOf: Record<string, string>,
+    extra: Partial<FlatDatasourceInput> = {}
+): { items: ObjectItem[]; input: FlatDatasourceInput } {
+    const items = ids.map(id => objectItem(`guid-${id}`));
+    const byGuid = (makeValue: (id: string) => string): Map<string, MockAttributeState> =>
+        new Map(ids.map(id => [`guid-${id}`, { status: "available", value: makeValue(id) }]));
+    return {
+        items,
+        input: {
+            dataSource: datasource(items),
+            strategy: "businessAttribute",
+            nodeIdAttribute: attribute(byGuid(id => id)),
+            parentIdAttribute: attribute(byGuid(id => parentOf[id] ?? "")),
+            labelAttribute: attribute(byGuid(id => id)),
+            hierarchyCoverage: "complete",
+            ...extra
+        } as FlatDatasourceInput
+    };
+}
+
+describe("orphan handling and root parent ID", () => {
+    // Mirrors a BOM where L1 parts point at a virtual top node "KON-HR" that is not part of the data source.
+    const parentOf = { "K-L1-BAT": "KON-HR", "K-L1-MOT": "KON-HR", "SA-K03": "K-L1-MOT" };
+    const ids = ["K-L1-BAT", "K-L1-MOT", "SA-K03"];
+
+    it("keeps reporting missing parents by default", () => {
+        const { input: adapterInput } = businessInput(ids, parentOf);
+        const result = adaptFlatDatasource(adapterInput);
+
+        assert.equal(result.buildStatus, "invalid");
+        assert.ok(result.errors.some(error => error.kind === "hierarchy" && error.code === "MISSING_PARENT"));
+    });
+
+    it("promotes nodes with a missing parent to roots with treatAsRoot", () => {
+        const { input: adapterInput } = businessInput(ids, parentOf, { orphanHandling: "treatAsRoot" });
+        const result = expectReady(adaptFlatDatasource(adapterInput));
+
+        assert.deepEqual(
+            result.tree.map(node => node.id),
+            ["K-L1-BAT", "K-L1-MOT"]
+        );
+        assert.deepEqual(
+            result.tree[1].children.map(node => node.id),
+            ["SA-K03"]
+        );
+        assert.equal(result.tree[1].level, 0);
+        assert.equal(result.tree[1].children[0].level, 1);
+    });
+
+    it("treats only the configured root parent ID as root and still reports other missing parents", () => {
+        const { input: adapterInput } = businessInput(
+            ids,
+            { ...parentOf, "SA-K03": "GHOST" },
+            { rootParentId: " KON-HR " }
+        );
+        const result = adaptFlatDatasource(adapterInput);
+
+        assert.equal(result.buildStatus, "invalid");
+        const missing = result.errors.find(error => error.kind === "hierarchy" && error.code === "MISSING_PARENT");
+        assert.deepEqual(missing?.kind === "hierarchy" && missing.code === "MISSING_PARENT" && missing.references, [
+            { nodeId: "SA-K03", parentId: "GHOST" }
+        ]);
+    });
+
+    it("builds the tree when the configured root parent ID covers every missing parent", () => {
+        const { input: adapterInput } = businessInput(ids, parentOf, { rootParentId: "KON-HR" });
+        const result = expectReady(adaptFlatDatasource(adapterInput));
+
+        assert.deepEqual(
+            result.tree.map(node => node.id),
+            ["K-L1-BAT", "K-L1-MOT"]
+        );
+    });
+
+    it("nests under the root parent ID when a record with that ID exists", () => {
+        const { input: adapterInput } = businessInput(["KON-HR", ...ids], parentOf, { rootParentId: "KON-HR" });
+        const result = expectReady(adaptFlatDatasource(adapterInput));
+
+        assert.deepEqual(
+            result.tree.map(node => node.id),
+            ["KON-HR"]
+        );
+        assert.deepEqual(
+            result.tree[0].children.map(node => node.id),
+            ["K-L1-BAT", "K-L1-MOT"]
+        );
+    });
+
+    it("never hides self-parents, cycles, or duplicate IDs", () => {
+        const cycle = businessInput(["A", "B"], { A: "B", B: "A" }, { orphanHandling: "treatAsRoot" });
+        const cycleResult = adaptFlatDatasource(cycle.input);
+        assert.equal(cycleResult.buildStatus, "invalid");
+        assert.ok(cycleResult.errors.some(error => error.kind === "hierarchy" && error.code === "CYCLE"));
+
+        const duplicate = businessInput(["A", "A"], {}, { orphanHandling: "treatAsRoot" });
+        const duplicateResult = adaptFlatDatasource(duplicate.input);
+        assert.equal(duplicateResult.buildStatus, "invalid");
+        assert.ok(
+            duplicateResult.errors.some(error => error.kind === "hierarchy" && error.code === "DUPLICATE_NODE_ID")
+        );
+    });
+});
+
+describe("parent association mode", () => {
+    function associationInput(
+        items: ObjectItem[],
+        parents: ReadonlyMap<string, { status: "available" | "loading" | "unavailable"; value?: ObjectItem }>,
+        extra: Partial<FlatDatasourceInput> = {}
+    ): FlatDatasourceInput {
+        return {
+            dataSource: datasource(items),
+            hierarchyMode: "association",
+            strategy: "objectGuid",
+            parentAssociation: association(parents),
+            labelAttribute: attribute(values(items, item => item.id)),
+            hierarchyCoverage: "complete",
+            ...extra
+        } as FlatDatasourceInput;
+    }
+
+    it("uses the referenced object GUID as the parent and treats an empty reference as root", () => {
+        const root = objectItem("guid-root");
+        const child = objectItem("guid-child");
+        const result = expectReady(
+            adaptFlatDatasource(
+                associationInput(
+                    [root, child],
+                    new Map([
+                        [root.id, { status: "available" }],
+                        [child.id, { status: "available", value: root }]
+                    ])
+                )
+            )
+        );
+
+        assert.deepEqual(
+            result.records.map(record => [record.id, record.parentId]),
+            [
+                ["guid-root", null],
+                ["guid-child", "guid-root"]
+            ]
+        );
+        assert.deepEqual(
+            result.tree[0].children.map(node => node.id),
+            ["guid-child"]
+        );
+    });
+
+    it("does not need Node ID or Parent ID attributes", () => {
+        const root = objectItem("guid-root");
+        const result = adaptFlatDatasource(associationInput([root], new Map()));
+
+        assert.equal(result.buildStatus, "ready");
+    });
+
+    it("reports a parent outside the data source unless orphans are promoted", () => {
+        const child = objectItem("guid-child");
+        const outside = objectItem("guid-outside");
+        const parents = new Map([[child.id, { status: "available" as const, value: outside }]]);
+
+        const strict = adaptFlatDatasource(associationInput([child], parents));
+        assert.equal(strict.buildStatus, "invalid");
+        assert.ok(strict.errors.some(error => error.kind === "hierarchy" && error.code === "MISSING_PARENT"));
+
+        const lenient = expectReady(
+            adaptFlatDatasource(associationInput([child], parents, { orphanHandling: "treatAsRoot" }))
+        );
+        assert.deepEqual(
+            lenient.tree.map(node => node.id),
+            ["guid-child"]
+        );
+    });
+
+    it("waits while a parent reference is still loading", () => {
+        const child = objectItem("guid-child");
+        const result = adaptFlatDatasource(associationInput([child], new Map([[child.id, { status: "loading" }]])));
+
+        assert.equal(result.buildStatus, "pending");
+    });
+
+    it("reports a missing association mapping", () => {
+        const root = objectItem("guid-root");
+        const result = adaptFlatDatasource(associationInput([root], new Map(), { parentAssociation: undefined }));
+
+        assert.equal(result.buildStatus, "invalid");
+        assert.deepEqual(
+            result.errors.filter(error => error.kind === "configuration").map(error => error.code),
+            ["MISSING_PARENT_ASSOCIATION_MAPPING"]
+        );
     });
 });
