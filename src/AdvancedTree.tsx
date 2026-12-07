@@ -1,6 +1,7 @@
 import { ReactElement, useState } from "react";
 import type { ObjectItem } from "mendix";
 import { TreeView } from "./components/TreeView/TreeView";
+import type { TreeGridColumn } from "./components/TreeView/TreeView.types";
 import { TreeEngine } from "./core/engine/TreeEngine";
 import {
     adaptFlatDatasource,
@@ -13,6 +14,30 @@ import {
 import { AdvancedTreeContainerProps } from "../typings/AdvancedTreeProps";
 
 import "./ui/AdvancedTree.css";
+
+const TREE_GRID_COLUMNS: ReadonlyArray<TreeGridColumn<never, ObjectItem>> = [
+    {
+        id: "node-id",
+        title: "Node ID",
+        width: 180,
+        minWidth: 140,
+        getValue: node => node.id
+    },
+    {
+        id: "parent-id",
+        title: "Parent ID",
+        width: 180,
+        minWidth: 140,
+        getValue: node => node.parentId ?? "-"
+    },
+    {
+        id: "label",
+        title: "Label",
+        width: 360,
+        minWidth: 240,
+        getValue: node => node.label
+    }
+];
 
 type SnapshotRecords = NonNullable<FlatDatasourceInput["previousRecords"]>;
 
@@ -71,6 +96,9 @@ function ConfiguredFlatDatasourceTree({
 }): ReactElement {
     const { dataSource, parentIdAttribute, labelAttribute } = props;
     const [acceptedSnapshot, setAcceptedSnapshot] = useState<AcceptedDatasourceSnapshot | null>(null);
+    const hasExpandedContent = props.expandedContent !== undefined;
+    const customHeader = props.headerType === "custom" ? props.customHeader : undefined;
+    const expandedContent = props.expandedContent;
 
     const hierarchyCoverage: FlatDatasourceInput["hierarchyCoverage"] =
         dataSource.status === "available" && dataSource.offset === 0 && dataSource.hasMoreItems === false
@@ -91,10 +119,11 @@ function ConfiguredFlatDatasourceTree({
                   nodeIdAttribute: identityMapping.nodeIdAttribute
               })
             : adaptFlatDatasource({ ...commonInput, ...identityMapping });
-    const snapshotKey = result.buildStatus === "ready" ? getNormalizedSnapshotKey(result.records) : null;
+    const snapshotKey =
+        result.buildStatus === "ready" ? getNormalizedSnapshotKey(result.records, hasExpandedContent) : null;
 
     if (result.buildStatus === "ready" && snapshotKey !== null && acceptedSnapshot?.key !== snapshotKey) {
-        const engine = new TreeEngine<never, ObjectItem>(result.tree);
+        const engine = new TreeEngine<never, ObjectItem>(result.tree, { allowLeafExpansion: hasExpandedContent });
         if (acceptedSnapshot !== null) {
             restoreEngineState(acceptedSnapshot.engine, engine);
         }
@@ -126,13 +155,40 @@ function ConfiguredFlatDatasourceTree({
                     ))}
                 </ul>
             )}
-            {acceptedSnapshot !== null && <TreeView engine={acceptedSnapshot.engine} />}
+            {acceptedSnapshot !== null && (
+                <TreeView
+                    engine={acceptedSnapshot.engine}
+                    layout="grid"
+                    hierarchyColumnTitle="Tree / Level"
+                    columns={TREE_GRID_COLUMNS}
+                    openNodeWhen={props.openNodeWhen}
+                    renderNodeHeader={
+                        customHeader === undefined
+                            ? undefined
+                            : node => {
+                                  const source = node.source;
+                                  return source === undefined ? node.label : customHeader.get(source) ?? node.label;
+                              }
+                    }
+                    renderExpandedContent={
+                        expandedContent === undefined
+                            ? undefined
+                            : node => {
+                                  const source = node.source;
+                                  return source === undefined ? undefined : expandedContent.get(source);
+                              }
+                    }
+                />
+            )}
         </div>
     );
 }
 
-function getNormalizedSnapshotKey(records: SnapshotRecords): string {
-    return JSON.stringify(records.map(record => [record.id, record.parentId, record.label, record.source?.id ?? null]));
+function getNormalizedSnapshotKey(records: SnapshotRecords, hasExpandedContent: boolean): string {
+    return JSON.stringify([
+        hasExpandedContent,
+        records.map(record => [record.id, record.parentId, record.label, record.source?.id ?? null])
+    ]);
 }
 
 function restoreEngineState(

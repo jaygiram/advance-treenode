@@ -1,6 +1,9 @@
 import {
     KeyboardEvent as ReactKeyboardEvent,
+    CSSProperties,
     ReactElement,
+    MouseEvent as ReactMouseEvent,
+    ReactNode,
     useCallback,
     useEffect,
     useLayoutEffect,
@@ -10,15 +13,25 @@ import {
 } from "react";
 import { useTreeEngine } from "../../hooks/useTreeEngine";
 import { TreeNode } from "../../core/types/TreeNode";
+import { TreeGridRow } from "./TreeGridRow";
 import { TreeNodeRow } from "./TreeNodeRow";
-import { TreeViewProps } from "./TreeView.types";
+import { TreeGridColumn, TreeViewProps } from "./TreeView.types";
 
 import "./TreeView.css";
+import "./TreeGrid.css";
+
+type TreeGridStyle = CSSProperties & { "--advanced-tree-grid-columns": string };
 
 export function TreeView<TMetadata, TSource>({
     engine,
     className,
     style,
+    layout = "tree",
+    columns,
+    hierarchyColumnTitle,
+    openNodeWhen = "icon",
+    renderNodeHeader,
+    renderExpandedContent,
     onNodeClick,
     onNodeDoubleClick,
     onNodeSelect,
@@ -56,7 +69,59 @@ export function TreeView<TMetadata, TSource>({
 
     const visibleNodeById = useMemo(() => new Map(visibleNodes.map(node => [node.id, node])), [visibleNodes]);
     const containerClassName = ["advanced-tree-view", className].filter(Boolean).join(" ");
+    const gridColumns: ReadonlyArray<TreeGridColumn<TMetadata, TSource>> = columns ?? [];
+    const gridTemplateColumns = [
+        "minmax(260px, 320px)",
+        ...gridColumns.map(column => {
+            const width = Math.max(1, column.width);
+            const minWidth = Math.min(width, Math.max(1, column.minWidth ?? Math.min(width, 96)));
+            return `minmax(${minWidth}px, ${width}px)`;
+        })
+    ].join(" ");
+    const gridStyle: TreeGridStyle = { "--advanced-tree-grid-columns": gridTemplateColumns };
+    const renderGrid = (body: ReactNode): ReactElement => (
+        <div className={["advanced-tree__grid", className].filter(Boolean).join(" ")} style={style}>
+            <div
+                className="advanced-tree__viewport"
+                role="treegrid"
+                aria-label="Tree grid"
+                aria-multiselectable="false"
+            >
+                <div className="advanced-tree__content" style={gridStyle}>
+                    <div className="advanced-tree__header-group" role="rowgroup">
+                        <div className="advanced-tree__header-row" role="row">
+                            <div
+                                className="advanced-tree__header-cell advanced-tree__hierarchy-header"
+                                role="columnheader"
+                                aria-colindex={1}
+                            >
+                                {hierarchyColumnTitle ?? "Tree / Level"}
+                            </div>
+                            {gridColumns.map((column, index) => (
+                                <div
+                                    key={column.id}
+                                    className={`advanced-tree__header-cell advanced-tree__header-cell--${
+                                        column.align ?? "start"
+                                    }`}
+                                    role="columnheader"
+                                    aria-colindex={index + 2}
+                                    title={column.title}
+                                >
+                                    {column.title}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="advanced-tree__body" role="rowgroup">
+                        {body}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+
     const rootNodes = visibleNodes.filter(node => node.parentId === null);
+
     const effectiveFocusedNodeId = useMemo(() => {
         if (focusedNodeId !== null && visibleNodeById.has(focusedNodeId)) {
             return focusedNodeId;
@@ -146,6 +211,31 @@ export function TreeView<TMetadata, TSource>({
         [collapseNode, engine, expandNode]
     );
 
+    const handleNodeClick = useCallback(
+        (event: ReactMouseEvent<HTMLDivElement>, node: TreeNode<TMetadata, TSource>): void => {
+            if (isInteractiveWidgetTarget(event)) {
+                return;
+            }
+
+            focusNode(node.id);
+            onNodeClick?.(engine.getNode(node.id) ?? node);
+            selectNode(node.id);
+            if (openNodeWhen === "header" && isNodeHeaderTarget(event, layout)) {
+                toggleNode(node.id);
+            }
+        },
+        [engine, focusNode, layout, onNodeClick, openNodeWhen, selectNode, toggleNode]
+    );
+
+    const handleNodeDoubleClick = useCallback(
+        (event: ReactMouseEvent<HTMLDivElement>, node: TreeNode<TMetadata, TSource>): void => {
+            if (!isInteractiveWidgetTarget(event)) {
+                onNodeDoubleClick?.(engine.getNode(node.id) ?? node);
+            }
+        },
+        [engine, onNodeDoubleClick]
+    );
+
     const handleKeyDown = useCallback(
         (event: ReactKeyboardEvent<HTMLDivElement>): void => {
             const currentNode =
@@ -210,16 +300,37 @@ export function TreeView<TMetadata, TSource>({
                     event.preventDefault();
                     if (currentNode !== undefined) {
                         selectNode(currentNode.id);
+                        if (openNodeWhen === "header") {
+                            toggleNode(currentNode.id);
+                        }
                     }
                     break;
                 default:
                     break;
             }
         },
-        [collapseNode, effectiveFocusedNodeId, expandNode, focusNode, selectNode, visibleNodeById, visibleNodes]
+        [
+            collapseNode,
+            effectiveFocusedNodeId,
+            expandNode,
+            focusNode,
+            openNodeWhen,
+            selectNode,
+            toggleNode,
+            visibleNodeById,
+            visibleNodes
+        ]
     );
 
     if (rootNodes.length === 0) {
+        if (layout === "grid") {
+            return renderGrid(
+                <div className="advanced-tree__empty" role="status">
+                    No tree items to display.
+                </div>
+            );
+        }
+
         return (
             <div className={containerClassName} style={style}>
                 <div className="advanced-tree-view__empty" role="status">
@@ -239,6 +350,34 @@ export function TreeView<TMetadata, TSource>({
         });
     });
 
+    if (layout === "grid") {
+        return renderGrid(
+            visibleNodes.map(node => (
+                <TreeGridRow
+                    key={node.id}
+                    node={node}
+                    columns={gridColumns}
+                    headerContent={renderNodeHeader?.(node)}
+                    expandedContent={node.expanded ? renderExpandedContent?.(node) : undefined}
+                    onFocus={() => setFocusedNodeId(node.id)}
+                    onKeyDown={handleKeyDown}
+                    onRowClick={event => handleNodeClick(event, node)}
+                    onRowDoubleClick={event => handleNodeDoubleClick(event, node)}
+                    onToggle={() => toggleNode(node.id)}
+                    rowRef={element => {
+                        if (element === null) {
+                            rowRefs.current.delete(node.id);
+                        } else {
+                            rowRefs.current.set(node.id, element);
+                        }
+                    }}
+                    selected={state.selectedNodeIds.has(node.id)}
+                    tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
+                />
+            ))
+        );
+    }
+
     return (
         <div className={containerClassName} style={style}>
             <div className="advanced-tree-view__tree" role="tree" aria-label="Tree view" aria-multiselectable="false">
@@ -246,14 +385,12 @@ export function TreeView<TMetadata, TSource>({
                     <TreeNodeRow
                         key={node.id}
                         node={node}
+                        headerContent={renderNodeHeader?.(node)}
+                        expandedContent={node.expanded ? renderExpandedContent?.(node) : undefined}
                         onFocus={() => setFocusedNodeId(node.id)}
                         onKeyDown={handleKeyDown}
-                        onRowClick={() => {
-                            focusNode(node.id);
-                            onNodeClick?.(engine.getNode(node.id) ?? node);
-                            selectNode(node.id);
-                        }}
-                        onRowDoubleClick={() => onNodeDoubleClick?.(engine.getNode(node.id) ?? node)}
+                        onRowClick={event => handleNodeClick(event, node)}
+                        onRowDoubleClick={event => handleNodeDoubleClick(event, node)}
                         onToggle={() => toggleNode(node.id)}
                         positionInSet={siblingPositions.get(node.id)?.position ?? 1}
                         rowRef={element => {
@@ -270,5 +407,32 @@ export function TreeView<TMetadata, TSource>({
                 ))}
             </div>
         </div>
+    );
+}
+
+function getEventTargetElement(event: ReactMouseEvent<HTMLDivElement>): Element | undefined {
+    const ElementConstructor = event.currentTarget.ownerDocument.defaultView?.Element;
+    return ElementConstructor !== undefined && event.target instanceof ElementConstructor ? event.target : undefined;
+}
+
+function isInteractiveWidgetTarget(event: ReactMouseEvent<HTMLDivElement>): boolean {
+    const target = getEventTargetElement(event);
+    return (
+        target !== undefined &&
+        target.closest(
+            "button, a, input, select, textarea, [role='button'], [role='link'], [contenteditable='true']"
+        ) !== null
+    );
+}
+
+function isNodeHeaderTarget(event: ReactMouseEvent<HTMLDivElement>, layout: "tree" | "grid" | undefined): boolean {
+    if (layout !== "grid") {
+        return true;
+    }
+
+    const target = getEventTargetElement(event);
+    return (
+        target !== undefined &&
+        target.closest(".advanced-tree__hierarchy-cell, [data-advanced-tree-node-header]") !== null
     );
 }

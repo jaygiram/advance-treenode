@@ -38,7 +38,9 @@
     font-size: var(--advanced-tree-font-size);
 }
 
+
 /* Use these classes to override the adaptive system theme. */
+
 .advanced-tree-view--light,
 .advanced-tree-view[data-theme="light"] {
     color-scheme: light;
@@ -50,9 +52,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    .advanced-tree-view:not(.advanced-tree-view--light):not(.advanced-tree-view--dark):not([data-theme="light"]):not(
-            [data-theme="dark"]
-        ) {
+    .advanced-tree-view:not(.advanced-tree-view--light):not(.advanced-tree-view--dark):not([data-theme="light"]):not( [data-theme="dark"]) {
         color-scheme: dark;
     }
 }

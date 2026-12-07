@@ -31,8 +31,11 @@ export class TreeEngine<TMetadata = unknown, TSource = unknown> {
     private stateValue: TreeState;
     private isNotifyingStateListeners = false;
 
-    constructor(roots: ReadonlyArray<TreeNode<TMetadata, TSource>> = []) {
-        this.rootNodes = this.cloneAndValidateHierarchy(roots);
+    constructor(
+        roots: ReadonlyArray<TreeNode<TMetadata, TSource>> = [],
+        options: { allowLeafExpansion?: boolean } = {}
+    ) {
+        this.rootNodes = this.cloneAndValidateHierarchy(roots, options.allowLeafExpansion ?? false);
         this.nodesById = buildNodeLookupMap(this.rootNodes);
 
         const expandedNodeIds = new Set<string>();
@@ -360,7 +363,8 @@ export class TreeEngine<TMetadata = unknown, TSource = unknown> {
     }
 
     private cloneAndValidateHierarchy(
-        roots: ReadonlyArray<TreeNode<TMetadata, TSource>>
+        roots: ReadonlyArray<TreeNode<TMetadata, TSource>>,
+        allowLeafExpansion: boolean
     ): Array<TreeNode<TMetadata, TSource>> {
         const clonedRoots: Array<TreeNode<TMetadata, TSource>> = [];
         const flatRecords: Array<{ id: string; parentId: string | null; label: string }> = [];
@@ -421,7 +425,7 @@ export class TreeEngine<TMetadata = unknown, TSource = unknown> {
                 parentId: expectedParentId,
                 level,
                 children: [],
-                expandable: false
+                expandable: node.expandable || (allowLeafExpansion && node.children.length === 0)
             };
             if (parent === undefined) {
                 clonedRoots.push(clone);

@@ -71,7 +71,7 @@ function getRow(container: HTMLElement, nodeId: string): HTMLElement {
 
 function getToggle(container: HTMLElement, nodeId: string): HTMLButtonElement {
     const row = getRow(container, nodeId);
-    const toggle = row.querySelector("button");
+    const toggle = row.querySelector(".advanced-tree__toggle, .advanced-tree-view__toggle");
     assert.ok(toggle instanceof dom.window.HTMLButtonElement);
     return toggle;
 }
@@ -336,6 +336,138 @@ describe("TreeView keyboard navigation", () => {
             assert.equal(tree.container.querySelector('[data-tree-node-id="branch"]'), null);
             assert.equal(document.activeElement, getRow(tree.container, "root"));
             assert.equal(getRow(tree.container, "root").tabIndex, 0);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+});
+
+describe("TreeView grid layout", () => {
+    it("renders per-node header and expanded widgets without toggling when a widget button is clicked", () => {
+        const engine = new TreeEngine(buildTreeFromFlatRecords([{ id: "root", parentId: null, label: "Root" }]), {
+            allowLeafExpansion: true
+        });
+        const tree = mountTree(engine, {
+            layout: "grid",
+            columns: [{ id: "label", title: "Label", width: 240, getValue: (node: { label: string }) => node.label }],
+            openNodeWhen: "header",
+            renderNodeHeader: () => createElement("button", { type: "button" }, "Header action"),
+            renderExpandedContent: (node: { id: string }) =>
+                createElement("div", { className: "configured-expanded-widget" }, `Expanded ${node.id}`)
+        });
+
+        try {
+            const row = getRow(tree.container, "root");
+            const headerCell = row.querySelector("[data-advanced-tree-node-header]");
+            const headerButton = row.querySelector(".advanced-tree__custom-header button");
+            assert.ok(headerCell instanceof dom.window.HTMLElement);
+            assert.ok(headerButton instanceof dom.window.HTMLButtonElement);
+            assert.equal(tree.container.querySelector(".configured-expanded-widget"), null);
+
+            click(headerButton);
+            assert.equal(engine.isExpanded("root"), false);
+            assert.equal(tree.container.querySelector(".configured-expanded-widget"), null);
+
+            click(headerCell);
+            assert.equal(engine.isExpanded("root"), true);
+            assert.equal(tree.container.querySelector(".configured-expanded-widget")?.textContent, "Expanded root");
+
+            click(getToggle(tree.container, "root"));
+            assert.equal(engine.isExpanded("root"), false);
+            assert.equal(tree.container.querySelector(".configured-expanded-widget"), null);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("renders expanded content for a leaf only while its icon-expanded state is open", () => {
+        const engine = new TreeEngine(buildTreeFromFlatRecords([{ id: "leaf", parentId: null, label: "Leaf" }]), {
+            allowLeafExpansion: true
+        });
+        let renderCount = 0;
+        const tree = mountTree(engine, {
+            layout: "grid",
+            renderExpandedContent: () => {
+                renderCount++;
+                return createElement("div", { className: "leaf-expanded-content" }, "Leaf details");
+            }
+        });
+
+        try {
+            assert.equal(renderCount, 0);
+            assert.equal(tree.container.querySelector(".leaf-expanded-content"), null);
+
+            click(getToggle(tree.container, "leaf"));
+            assert.equal(renderCount, 1);
+            assert.equal(tree.container.querySelector(".leaf-expanded-content")?.textContent, "Leaf details");
+
+            click(getToggle(tree.container, "leaf"));
+            assert.equal(tree.container.querySelector(".leaf-expanded-content"), null);
+            assert.equal(renderCount, 1);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("keeps hierarchy indentation in the first cell and shares column tracks across rows", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root", expanded: true },
+            { id: "branch", parentId: "root", label: "Branch", expanded: true },
+            {
+                id: "deep",
+                parentId: "branch",
+                label: "A long label that should remain in one truncated grid cell"
+            }
+        ]);
+        const columns = [
+            { id: "node-id", title: "Node ID", width: 160, getValue: (node: { id: string }) => node.id },
+            {
+                id: "parent-id",
+                title: "Parent ID",
+                width: 160,
+                getValue: (node: { parentId: string | null }) => node.parentId ?? "-"
+            },
+            { id: "label", title: "Label", width: 320, getValue: (node: { label: string }) => node.label }
+        ];
+        const tree = mountTree(engine, { layout: "grid", columns });
+
+        try {
+            const grid = tree.container.querySelector('[role="treegrid"]');
+            assert.ok(grid instanceof dom.window.HTMLElement);
+
+            const content = grid.querySelector(".advanced-tree__content");
+            assert.ok(content instanceof dom.window.HTMLElement);
+            assert.equal(
+                content.style.getPropertyValue("--advanced-tree-grid-columns"),
+                "minmax(260px, 320px) minmax(96px, 160px) minmax(96px, 160px) minmax(96px, 320px)"
+            );
+
+            const headers = grid.querySelectorAll('[role="columnheader"]');
+            const deepRow = getRow(tree.container, "deep");
+            const cells = deepRow.querySelectorAll('[role="gridcell"]');
+            assert.equal(headers.length, cells.length);
+            assert.equal(deepRow.getAttribute("aria-level"), "3");
+            assert.equal(deepRow.querySelectorAll(".advanced-tree__indent").length, 2);
+            assert.equal(
+                deepRow.querySelector('[aria-colindex="4"]')?.getAttribute("title"),
+                "A long label that should remain in one truncated grid cell"
+            );
+            assert.equal(deepRow.querySelector('[aria-colindex="2"] .advanced-tree__indent'), null);
+            assert.ok(deepRow.querySelector(".advanced-tree__indentation") instanceof dom.window.HTMLElement);
+
+            click(getToggle(tree.container, "root"));
+            assert.equal(tree.container.querySelector('[data-tree-node-id="deep"]'), null);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("keeps the hierarchy header and empty state when there are no roots", () => {
+        const tree = mountTree(new TreeEngine(), { layout: "grid" });
+
+        try {
+            assert.equal(tree.container.querySelectorAll('[role="columnheader"]').length, 1);
+            assert.equal(tree.container.querySelector('[role="status"]')?.textContent, "No tree items to display.");
         } finally {
             unmountTree(tree);
         }

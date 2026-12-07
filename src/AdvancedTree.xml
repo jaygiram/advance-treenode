@@ -48,5 +48,46 @@
                 </attributeTypes>
             </property>
         </propertyGroup>
+        <propertyGroup caption="Tree Node configuration">
+            <property key="parentAssociation" type="association" dataSource="dataSource" required="false">
+                <caption>Parent association</caption>
+                <description>Single Reference from a child object to its parent. This setting is not yet used by the runtime; hierarchy construction still uses the Parent ID attribute.</description>
+                <associationTypes>
+                    <associationType name="Reference"/>
+                </associationTypes>
+            </property>
+            <property key="headerType" type="enumeration" defaultValue="text">
+                <caption>Header type</caption>
+                <description>Text uses the existing Label attribute. Custom renders the configured node header widgets for each datasource object.</description>
+                <enumerationValues>
+                    <enumerationValue key="text">Text</enumerationValue>
+                    <enumerationValue key="custom">Custom</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="customHeader" type="widgets" dataSource="dataSource" required="false">
+                <caption>Custom node header</caption>
+                <description>Widgets rendered in the current node header using ListWidgetValue.get(item) for the corresponding datasource object.</description>
+            </property>
+            <property key="expandedContent" type="widgets" dataSource="dataSource" required="false">
+                <caption>Expanded node content</caption>
+                <description>Widgets rendered below the current node only while it is expanded, using the corresponding datasource object as context.</description>
+            </property>
+            <property key="openNodeWhen" type="enumeration" defaultValue="header">
+                <caption>Open node when</caption>
+                <description>Choose whether clicking the node header or only its expand icon toggles the node.</description>
+                <enumerationValues>
+                    <enumerationValue key="header">Header is clicked</enumerationValue>
+                    <enumerationValue key="icon">Icon is clicked</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="startExpanded" type="boolean" defaultValue="false">
+                <caption>Start expanded</caption>
+                <description>Configure whether nodes should initially be expanded. Runtime behavior is unchanged until this setting is integrated.</description>
+            </property>
+            <property key="animate" type="boolean" defaultValue="false">
+                <caption>Animate</caption>
+                <description>Configure whether node expansion should be animated. Runtime behavior is unchanged until this setting is integrated.</description>
+            </property>
+        </propertyGroup>
     </properties>
 </widget>

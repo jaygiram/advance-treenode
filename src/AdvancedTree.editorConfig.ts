@@ -100,16 +100,15 @@ export type PreviewProps =
     | DatasourceProps;
 
 export function getProperties(
-    _values: AdvancedTreePreviewProps,
+    values: AdvancedTreePreviewProps,
     defaultProperties: Properties /* , target: Platform*/
 ): Properties {
-    // Do the values manipulation here to control the visibility of properties in Studio and Studio Pro conditionally.
-    /* Example
-    if (values.myProperty === "custom") {
-        delete defaultProperties.properties.myOtherProperty;
-    }
-    */
-    return defaultProperties;
+    return defaultProperties.map(group => ({
+        ...group,
+        properties: group.properties?.filter(
+            property => property.key !== "customHeader" || values.headerType === "custom"
+        )
+    }));
 }
 
 export function check(values: AdvancedTreePreviewProps): Problem[] {
@@ -125,13 +124,42 @@ export function check(values: AdvancedTreePreviewProps): Problem[] {
     return [];
 }
 
-// export function getPreview(values: AdvancedTreePreviewProps, isDarkMode: boolean, version: number[]): PreviewProps {
-//     // Customize your pluggable widget appearance for Studio Pro.
-//     return {
-//         type: "Container",
-//         children: []
-//     }
-// }
+export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolean, _version: number[]): PreviewProps {
+    const headerPreview: PreviewProps =
+        values.headerType === "custom"
+            ? {
+                  type: "DropZone",
+                  property: values.customHeader,
+                  placeholder: "Drop one or more widgets in the node header",
+                  showDataSourceHeader: false
+              }
+            : {
+                  type: "Text",
+                  content: "Text header uses the Label attribute",
+                  fontSize: 12
+              };
+
+    return {
+        type: "Datasource",
+        property: values.dataSource,
+        child: {
+            type: "Container",
+            borders: true,
+            padding: 8,
+            children: [
+                { type: "Text", content: "Custom node header", bold: true },
+                headerPreview,
+                { type: "Text", content: "Expanded node content", bold: true },
+                {
+                    type: "DropZone",
+                    property: values.expandedContent,
+                    placeholder: "Place widgets here",
+                    showDataSourceHeader: false
+                }
+            ]
+        }
+    };
+}
 
 // export function getCustomCaption(values: AdvancedTreePreviewProps, platform: Platform): string {
 //     return "AdvancedTree";

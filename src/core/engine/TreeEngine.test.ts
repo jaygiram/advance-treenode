@@ -69,6 +69,21 @@ describe("TreeEngine initialization", () => {
 });
 
 describe("TreeEngine expansion", () => {
+    it("allows leaf expansion when configured for attached node content", () => {
+        const defaultEngine = new TreeEngine([createNode("plain-leaf", null)]);
+        const contentEngine = new TreeEngine([createNode("content-leaf", null)], { allowLeafExpansion: true });
+
+        assert.equal(defaultEngine.isExpandable("plain-leaf"), false);
+        assert.equal(contentEngine.isExpandable("content-leaf"), true);
+
+        contentEngine.expandNode("content-leaf");
+        assert.equal(contentEngine.isExpanded("content-leaf"), true);
+        assert.deepEqual(
+            contentEngine.getVisibleNodes().map(node => node.id),
+            ["content-leaf"]
+        );
+    });
+
     it("expands and collapses only the requested node while retaining descendant state", () => {
         const engine = new TreeEngine(createHierarchy());
         engine.expandNode("root");

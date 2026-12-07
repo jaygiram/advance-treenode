@@ -3,10 +3,14 @@
  * WARNING: All changes made to this file will be overwritten
  * @author Mendix Widgets Framework Team
  */
-import { ListAttributeValue, ListValue } from "mendix";
-import { CSSProperties } from "react";
+import { ListAttributeValue, ListReferenceValue, ListValue, ListWidgetValue } from "mendix";
+import { ComponentType, CSSProperties, ReactNode } from "react";
 
 export type NodeIdStrategyEnum = "objectGuid" | "businessAttribute";
+
+export type HeaderTypeEnum = "text" | "custom";
+
+export type OpenNodeWhenEnum = "header" | "icon";
 
 export interface AdvancedTreeContainerProps {
     name: string;
@@ -19,6 +23,13 @@ export interface AdvancedTreeContainerProps {
     nodeIdAttribute?: ListAttributeValue<string>;
     parentIdAttribute: ListAttributeValue<string>;
     labelAttribute: ListAttributeValue<string>;
+    parentAssociation?: ListReferenceValue;
+    headerType: HeaderTypeEnum;
+    customHeader?: ListWidgetValue;
+    expandedContent?: ListWidgetValue;
+    openNodeWhen: OpenNodeWhenEnum;
+    startExpanded: boolean;
+    animate: boolean;
 }
 
 export interface AdvancedTreePreviewProps {
@@ -38,4 +49,11 @@ export interface AdvancedTreePreviewProps {
     nodeIdAttribute: string;
     parentIdAttribute: string;
     labelAttribute: string;
+    parentAssociation: string;
+    headerType: HeaderTypeEnum;
+    customHeader: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
+    expandedContent: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
+    openNodeWhen: OpenNodeWhenEnum;
+    startExpanded: boolean;
+    animate: boolean;
 }
