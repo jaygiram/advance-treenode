@@ -13,5 +13,40 @@
                 <description>Sample text input</description>
             </property>
         </propertyGroup>
+        <propertyGroup caption="Data">
+            <property key="dataSource" type="datasource" isList="true" required="true">
+                <caption>Data source</caption>
+                <description>List of flat records for the tree.</description>
+            </property>
+            <property key="nodeIdStrategy" type="enumeration" defaultValue="objectGuid">
+                <caption>Node ID strategy</caption>
+                <description>GUID mode uses the Mendix object GUID as the node identity. Business ID mode uses the configured Node ID attribute as the node identity.</description>
+                <enumerationValues>
+                    <enumerationValue key="objectGuid">Mendix object GUID</enumerationValue>
+                    <enumerationValue key="businessAttribute">Business ID attribute</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="nodeIdAttribute" type="attribute" dataSource="dataSource" required="false">
+                <caption>Node ID</caption>
+                <description>Business ID attribute used only when the Node ID strategy is Business ID attribute.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="parentIdAttribute" type="attribute" dataSource="dataSource" required="true">
+                <caption>Parent ID</caption>
+                <description>Parent ID must use the same identity strategy as Node ID. Only an exact empty string identifies a root node.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="labelAttribute" type="attribute" dataSource="dataSource" required="true">
+                <caption>Label</caption>
+                <description>String attribute displayed as the tree node label.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+        </propertyGroup>
     </properties>
 </widget>

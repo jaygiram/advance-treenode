@@ -112,20 +112,18 @@ export function getProperties(
     return defaultProperties;
 }
 
-// export function check(_values: AdvancedTreePreviewProps): Problem[] {
-//     const errors: Problem[] = [];
-//     // Add errors to the above array to throw errors in Studio and Studio Pro.
-//     /* Example
-//     if (values.myProperty !== "custom") {
-//         errors.push({
-//             property: `myProperty`,
-//             message: `The value of 'myProperty' is different of 'custom'.`,
-//             url: "https://github.com/myrepo/mywidget"
-//         });
-//     }
-//     */
-//     return errors;
-// }
+export function check(values: AdvancedTreePreviewProps): Problem[] {
+    if (values.nodeIdStrategy === "businessAttribute" && !values.nodeIdAttribute) {
+        return [
+            {
+                property: "nodeIdAttribute",
+                severity: "error",
+                message: "Configure a Node ID attribute when using the Business ID attribute strategy."
+            }
+        ];
+    }
+    return [];
+}
 
 // export function getPreview(values: AdvancedTreePreviewProps, isDarkMode: boolean, version: number[]): PreviewProps {
 //     // Customize your pluggable widget appearance for Studio Pro.

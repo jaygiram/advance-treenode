@@ -3,7 +3,10 @@
  * WARNING: All changes made to this file will be overwritten
  * @author Mendix Widgets Framework Team
  */
+import { ListAttributeValue, ListValue } from "mendix";
 import { CSSProperties } from "react";
+
+export type NodeIdStrategyEnum = "objectGuid" | "businessAttribute";
 
 export interface AdvancedTreeContainerProps {
     name: string;
@@ -11,6 +14,11 @@ export interface AdvancedTreeContainerProps {
     style?: CSSProperties;
     tabIndex?: number;
     sampleText: string;
+    dataSource: ListValue;
+    nodeIdStrategy: NodeIdStrategyEnum;
+    nodeIdAttribute?: ListAttributeValue<string>;
+    parentIdAttribute: ListAttributeValue<string>;
+    labelAttribute: ListAttributeValue<string>;
 }
 
 export interface AdvancedTreePreviewProps {
@@ -25,4 +33,9 @@ export interface AdvancedTreePreviewProps {
     renderMode: "design" | "xray" | "structure";
     translate: (text: string) => string;
     sampleText: string;
+    dataSource: {} | { caption: string } | { type: string } | null;
+    nodeIdStrategy: NodeIdStrategyEnum;
+    nodeIdAttribute: string;
+    parentIdAttribute: string;
+    labelAttribute: string;
 }

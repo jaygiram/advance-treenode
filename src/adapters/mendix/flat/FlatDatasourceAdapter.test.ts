@@ -1,0 +1,408 @@
+import { strict as assert } from "node:assert";
+import { describe, it } from "node:test";
+import type { EditableValue, GUID, ListAttributeValue, ListValue, ObjectItem } from "mendix";
+import { adaptFlatDatasource } from "./FlatDatasourceAdapter";
+import type { FlatDatasourceInput, FlatDatasourceResult } from "./FlatDatasource.types";
+
+type MockAttributeState = {
+    status: "available" | "loading" | "unavailable";
+    value?: string;
+};
+
+type MockDatasourceOverrides = {
+    status?: "available" | "loading" | "unavailable";
+    offset?: number;
+    limit?: number;
+    hasMoreItems?: boolean;
+    totalCount?: number;
+};
+
+function objectItem(id: string): ObjectItem {
+    return { id: id as GUID };
+}
+
+function datasource(items: ObjectItem[] | undefined, overrides: MockDatasourceOverrides = {}): ListValue {
+    return {
+        status: "available",
+        items,
+        offset: 0,
+        limit: Number.POSITIVE_INFINITY,
+        hasMoreItems: false,
+        totalCount: items?.length,
+        ...overrides
+    } as unknown as ListValue;
+}
+
+function attribute(values: ReadonlyMap<string, MockAttributeState>): ListAttributeValue<string> {
+    return {
+        get: (item: ObjectItem) =>
+            (values.get(item.id) ?? { status: "unavailable" }) as unknown as EditableValue<string>
+    } as unknown as ListAttributeValue<string>;
+}
+
+function input(
+    items: ObjectItem[],
+    options: {
+        strategy?: "objectGuid" | "businessAttribute";
+        nodeIds?: ReadonlyMap<string, MockAttributeState>;
+        parentIds?: ReadonlyMap<string, MockAttributeState>;
+        labels?: ReadonlyMap<string, MockAttributeState>;
+        previousRecords?: FlatDatasourceInput["previousRecords"];
+        hierarchyCoverage?: "complete" | "partial";
+        dataSource?: ListValue;
+    } = {}
+): FlatDatasourceInput {
+    const base = {
+        dataSource: options.dataSource ?? datasource(items),
+        parentIdAttribute: attribute(options.parentIds ?? new Map()),
+        labelAttribute: attribute(options.labels ?? new Map()),
+        hierarchyCoverage: options.hierarchyCoverage ?? "complete",
+        previousRecords: options.previousRecords
+    };
+
+    return options.strategy === "businessAttribute"
+        ? {
+              ...base,
+              strategy: "businessAttribute",
+              nodeIdAttribute: attribute(options.nodeIds ?? new Map())
+          }
+        : { ...base, strategy: "objectGuid" };
+}
+
+function values(
+    items: readonly ObjectItem[],
+    makeValue: (item: ObjectItem) => string
+): Map<string, MockAttributeState> {
+    return new Map(items.map(item => [item.id, { status: "available", value: makeValue(item) }]));
+}
+
+function expectReady(result: FlatDatasourceResult): Extract<FlatDatasourceResult, { buildStatus: "ready" }> {
+    assert.equal(result.buildStatus, "ready");
+    if (result.buildStatus !== "ready") {
+        throw new Error("Expected an adapter result with a built tree.");
+    }
+    return result;
+}
+
+describe("Mendix flat datasource adapter", () => {
+    it("maps GUID identities, roots, parent-child order, and preserves source objects", () => {
+        const root = objectItem("guid-root");
+        const second = objectItem("guid-second");
+        const first = objectItem("guid-first");
+        const result = expectReady(
+            adaptFlatDatasource(
+                input([root, second, first], {
+                    parentIds: values([root, second, first], item => (item === root ? "" : root.id)),
+                    labels: values([root, second, first], item => item.id)
+                })
+            )
+        );
+
+        assert.deepEqual(
+            result.records.map(record => [record.id, record.parentId]),
+            [
+                ["guid-root", null],
+                ["guid-second", "guid-root"],
+                ["guid-first", "guid-root"]
+            ]
+        );
+        assert.deepEqual(
+            result.tree.map(node => node.id),
+            ["guid-root"]
+        );
+        assert.deepEqual(
+            result.tree[0].children.map(node => node.id),
+            ["guid-second", "guid-first"]
+        );
+        assert.equal(result.records[0].source, root);
+        assert.equal(result.tree[0].source, root);
+    });
+
+    it("maps business IDs and uses them for parent references", () => {
+        const root = objectItem("guid-a");
+        const child = objectItem("guid-b");
+        const result = expectReady(
+            adaptFlatDatasource(
+                input([root, child], {
+                    strategy: "businessAttribute",
+                    nodeIds: new Map([
+                        [root.id, { status: "available", value: "business-a" }],
+                        [child.id, { status: "available", value: "business-b" }]
+                    ]),
+                    parentIds: new Map([
+                        [root.id, { status: "available", value: "" }],
+                        [child.id, { status: "available", value: "business-a" }]
+                    ]),
+                    labels: values([root, child], item => item.id)
+                })
+            )
+        );
+
+        assert.deepEqual(
+            result.records.map(record => record.id),
+            ["business-a", "business-b"]
+        );
+        assert.equal(result.records[1].parentId, "business-a");
+        assert.equal(result.tree[0].children[0].id, "business-b");
+    });
+
+    it("does not require or read a Node ID attribute in GUID mode", () => {
+        const item = objectItem("guid-only");
+        const result = expectReady(
+            adaptFlatDatasource(
+                input([item], {
+                    parentIds: values([item], () => ""),
+                    labels: values([item], () => "Only GUID")
+                })
+            )
+        );
+        assert.equal(result.records[0].id, item.id);
+    });
+
+    it("returns valid rows but defers building when another row has a loading attribute", () => {
+        const good = objectItem("good");
+        const waiting = objectItem("waiting");
+        const previous = expectReady(
+            adaptFlatDatasource(
+                input([waiting], {
+                    parentIds: values([waiting], () => ""),
+                    labels: values([waiting], () => "Previous")
+                })
+            )
+        );
+        const result = adaptFlatDatasource(
+            input([good, waiting], {
+                parentIds: new Map([
+                    [good.id, { status: "available", value: "" }],
+                    [waiting.id, { status: "loading" }]
+                ]),
+                labels: new Map([
+                    [good.id, { status: "available", value: "Current" }],
+                    [waiting.id, { status: "available", value: "Possibly stale" }]
+                ]),
+                previousRecords: previous.records
+            })
+        );
+
+        assert.equal(result.buildStatus, "pending");
+        assert.deepEqual(
+            result.records.map(record => record.id),
+            ["good"]
+        );
+        assert.deepEqual(
+            result.staleRecords.map(record => record.id),
+            ["waiting"]
+        );
+        assert.equal(result.diagnostics[0].status, "loading");
+        assert.equal("tree" in result, false);
+    });
+
+    it("returns valid rows and an unavailable-attribute error instead of pending", () => {
+        const good = objectItem("good-row");
+        const unavailable = objectItem("unavailable-row");
+        const result = adaptFlatDatasource(
+            input([good, unavailable], {
+                parentIds: new Map([
+                    [good.id, { status: "available", value: "" }],
+                    [unavailable.id, { status: "available", value: "" }]
+                ]),
+                labels: new Map([
+                    [good.id, { status: "available", value: "Good" }],
+                    [unavailable.id, { status: "unavailable" }]
+                ])
+            })
+        );
+
+        assert.equal(result.buildStatus, "invalid");
+        assert.deepEqual(
+            result.records.map(record => record.id),
+            ["good-row"]
+        );
+        assert.equal(result.diagnostics[0].status, "unavailable");
+        assert.ok(result.errors.some(error => error.kind === "attribute" && error.code === "ATTRIBUTE_UNAVAILABLE"));
+        assert.equal("tree" in result, false);
+    });
+
+    it("reports an available attribute with no value as missing-value", () => {
+        const item = objectItem("missing-value");
+        const result = adaptFlatDatasource(
+            input([item], {
+                parentIds: new Map([[item.id, { status: "available" }]]),
+                labels: values([item], () => "Node")
+            })
+        );
+
+        assert.equal(result.buildStatus, "invalid");
+        assert.equal(result.diagnostics[0].status, "missing-value");
+        assert.ok(result.errors.some(error => error.kind === "attribute" && error.code === "ATTRIBUTE_MISSING_VALUE"));
+    });
+
+    it("defers partial data without reporting a missing parent or building a tree", () => {
+        const child = objectItem("partial-child");
+        const result = adaptFlatDatasource(
+            input([child], {
+                parentIds: values([child], () => "not-loaded"),
+                labels: values([child], () => "Child"),
+                dataSource: datasource([child], { hasMoreItems: true })
+            })
+        );
+
+        assert.equal(result.dataSourceStatus, "available");
+        assert.equal(result.completeness, "partial");
+        assert.equal(result.buildStatus, "deferred");
+        assert.equal(result.records.length, 1);
+        assert.equal(
+            result.errors.some(error => error.kind === "hierarchy" && error.code === "MISSING_PARENT"),
+            false
+        );
+        assert.equal("tree" in result, false);
+    });
+
+    it("reports duplicate business IDs and prevents tree construction", () => {
+        const first = objectItem("guid-one");
+        const second = objectItem("guid-two");
+        const result = adaptFlatDatasource(
+            input([first, second], {
+                strategy: "businessAttribute",
+                nodeIds: new Map([
+                    [first.id, { status: "available", value: "duplicate" }],
+                    [second.id, { status: "available", value: "duplicate" }]
+                ]),
+                parentIds: values([first, second], () => ""),
+                labels: values([first, second], item => item.id)
+            })
+        );
+
+        assert.equal(result.buildStatus, "invalid");
+        assert.ok(result.errors.some(error => error.kind === "hierarchy" && error.code === "DUPLICATE_NODE_ID"));
+        assert.equal("tree" in result, false);
+    });
+
+    it("rejects an empty business ID", () => {
+        const item = objectItem("empty-business-id");
+        const result = adaptFlatDatasource(
+            input([item], {
+                strategy: "businessAttribute",
+                nodeIds: new Map([[item.id, { status: "available", value: "" }]]),
+                parentIds: values([item], () => ""),
+                labels: values([item], () => "Node")
+            })
+        );
+
+        assert.equal(result.buildStatus, "invalid");
+        assert.ok(result.errors.some(error => error.kind === "identity" && error.code === "EMPTY_NODE_ID"));
+        assert.equal("tree" in result, false);
+    });
+
+    it("reports missing parents for complete data", () => {
+        const child = objectItem("orphan");
+        const result = adaptFlatDatasource(
+            input([child], {
+                parentIds: values([child], () => "missing-parent"),
+                labels: values([child], () => "Orphan")
+            })
+        );
+
+        assert.equal(result.buildStatus, "invalid");
+        assert.ok(result.errors.some(error => error.kind === "hierarchy" && error.code === "MISSING_PARENT"));
+        assert.equal("tree" in result, false);
+    });
+
+    it("reports self-parenting and multi-node cycles", () => {
+        const self = objectItem("self");
+        const selfResult = adaptFlatDatasource(
+            input([self], {
+                parentIds: values([self], () => self.id),
+                labels: values([self], () => "Self")
+            })
+        );
+        assert.ok(selfResult.errors.some(error => error.kind === "hierarchy" && error.code === "SELF_PARENT"));
+
+        const a = objectItem("cycle-a");
+        const b = objectItem("cycle-b");
+        const cycleResult = adaptFlatDatasource(
+            input([a, b], {
+                parentIds: new Map([
+                    [a.id, { status: "available", value: b.id }],
+                    [b.id, { status: "available", value: a.id }]
+                ]),
+                labels: values([a, b], item => item.id)
+            })
+        );
+        assert.ok(cycleResult.errors.some(error => error.kind === "hierarchy" && error.code === "CYCLE"));
+    });
+
+    it("retains prior records only as stale while the datasource is loading", () => {
+        const item = objectItem("refreshing");
+        const previous = expectReady(
+            adaptFlatDatasource(
+                input([item], {
+                    parentIds: values([item], () => ""),
+                    labels: values([item], () => "Last available")
+                })
+            )
+        );
+        const result = adaptFlatDatasource(
+            input([], {
+                previousRecords: previous.records,
+                dataSource: datasource(undefined, { status: "loading", hasMoreItems: undefined })
+            })
+        );
+
+        assert.equal(result.dataSourceStatus, "loading");
+        assert.equal(result.buildStatus, "deferred");
+        assert.equal(result.records.length, 0);
+        assert.equal(result.staleRecords[0], previous.records[0]);
+        assert.equal("tree" in result, false);
+    });
+
+    it("clears current and stale records when the datasource is unavailable", () => {
+        const item = objectItem("unavailable-source");
+        const previous = expectReady(
+            adaptFlatDatasource(
+                input([item], {
+                    parentIds: values([item], () => ""),
+                    labels: values([item], () => "Previously available")
+                })
+            )
+        );
+        const result = adaptFlatDatasource(
+            input([], {
+                previousRecords: previous.records,
+                dataSource: datasource(undefined, { status: "unavailable" })
+            })
+        );
+
+        assert.equal(result.dataSourceStatus, "unavailable");
+        assert.equal(result.records.length, 0);
+        assert.equal(result.staleRecords.length, 0);
+        assert.equal(result.buildStatus, "deferred");
+    });
+
+    it("requires the business Node ID mapping and treats only the exact empty parent string as root", () => {
+        const item = objectItem("business-no-map");
+        const missingMapping = adaptFlatDatasource({
+            strategy: "businessAttribute",
+            dataSource: datasource([item]),
+            parentIdAttribute: attribute(values([item], () => "")),
+            labelAttribute: attribute(values([item], () => "Label")),
+            hierarchyCoverage: "complete"
+        } as unknown as FlatDatasourceInput);
+        assert.ok(
+            missingMapping.errors.some(
+                error => error.kind === "configuration" && error.code === "MISSING_NODE_ID_MAPPING"
+            )
+        );
+
+        const root = objectItem("whitespace-parent");
+        const whitespace = adaptFlatDatasource(
+            input([root], {
+                parentIds: values([root], () => " "),
+                labels: values([root], () => "Not a root")
+            })
+        );
+        assert.equal(whitespace.buildStatus, "invalid");
+        assert.equal(whitespace.records[0].parentId, " ");
+        assert.ok(whitespace.errors.some(error => error.kind === "hierarchy" && error.code === "MISSING_PARENT"));
+    });
+});
