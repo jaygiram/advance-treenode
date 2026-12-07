@@ -1,0 +1,205 @@
+.advanced-tree-view {
+    --advanced-tree-background: light-dark(#ffffff, #1c222b);
+    --advanced-tree-foreground: light-dark(#202a35, #e7ebf0);
+    --advanced-tree-muted-foreground: light-dark(#687482, #a5aebb);
+    --advanced-tree-border-color: light-dark(#e1e6ec, #343c48);
+    --advanced-tree-hover-surface: light-dark(#f3f6f9, #29313c);
+    --advanced-tree-selected-surface: light-dark(#e4edfb, #29466b);
+    --advanced-tree-selected-foreground: light-dark(#183d70, #eaf2ff);
+    --advanced-tree-focus: light-dark(#2368d1, #82b4ff);
+    --advanced-tree-disabled-foreground: light-dark(#737e8a, #8993a0);
+    --advanced-tree-guide: light-dark(#d8dee7, #414a57);
+    --advanced-tree-control-hover: light-dark(#e9eef4, #394454);
+    --advanced-tree-spinner-track: light-dark(#cbd4df, #515c69);
+    --advanced-tree-row-height: 2rem;
+    --advanced-tree-row-padding-inline: 0.375rem;
+    --advanced-tree-row-padding-block: 0.125rem;
+    --advanced-tree-indent-width: 1rem;
+    --advanced-tree-icon-size: 1rem;
+    --advanced-tree-chevron-size: 0.35rem;
+    --advanced-tree-toggle-size: 1.5rem;
+    --advanced-tree-font-size: 0.875rem;
+    --advanced-tree-border-radius: 0.375rem;
+    --advanced-tree-control-radius: 0.25rem;
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    max-height: var(--advanced-tree-max-height, none);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--advanced-tree-border-color);
+    border-radius: var(--advanced-tree-row-radius, var(--advanced-tree-border-radius));
+    background-color: var(--advanced-tree-background);
+    color: var(--advanced-tree-color, var(--advanced-tree-foreground));
+    color-scheme: light dark;
+    font: inherit;
+    font-size: var(--advanced-tree-font-size);
+}
+
+/* Use these classes to override the adaptive system theme. */
+.advanced-tree-view--light,
+.advanced-tree-view[data-theme="light"] {
+    color-scheme: light;
+}
+
+.advanced-tree-view--dark,
+.advanced-tree-view[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    .advanced-tree-view:not(.advanced-tree-view--light):not(.advanced-tree-view--dark):not([data-theme="light"]):not(
+            [data-theme="dark"]
+        ) {
+        color-scheme: dark;
+    }
+}
+
+.advanced-tree-view__tree {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+}
+
+.advanced-tree-view__row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--advanced-tree-row-height);
+    padding-block: var(--advanced-tree-row-padding-block);
+    padding-inline: var(--advanced-tree-row-padding-inline);
+    border-block-end: 1px solid var(--advanced-tree-border-color);
+    border-radius: var(--advanced-tree-row-radius, var(--advanced-tree-border-radius));
+    color: inherit;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.advanced-tree-view__indent {
+    position: relative;
+    flex: 0 0 var(--advanced-tree-indent-width);
+    align-self: stretch;
+    width: var(--advanced-tree-indent-width);
+}
+
+.advanced-tree-view__indent::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 50%;
+    width: 1px;
+    background-color: var(--advanced-tree-guide);
+    content: "";
+}
+
+.advanced-tree-view__row:hover:not(.advanced-tree-view__row--disabled) {
+    background-color: var(--advanced-tree-hover-background, var(--advanced-tree-hover-surface));
+}
+
+.advanced-tree-view__row[aria-selected="true"] {
+    background-color: var(--advanced-tree-selected-background, var(--advanced-tree-selected-surface));
+    color: var(--advanced-tree-selected-color, var(--advanced-tree-selected-foreground));
+}
+
+.advanced-tree-view__row--disabled {
+    color: var(--advanced-tree-disabled-color, var(--advanced-tree-disabled-foreground));
+    opacity: var(--advanced-tree-disabled-opacity, 0.72);
+}
+
+.advanced-tree-view__toggle,
+.advanced-tree-view__toggle-placeholder {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: 0 0 var(--advanced-tree-toggle-size);
+    align-items: center;
+    justify-content: center;
+    width: var(--advanced-tree-toggle-size);
+    height: var(--advanced-tree-toggle-size);
+}
+
+.advanced-tree-view__toggle {
+    padding: 0;
+    border: 0;
+    border-radius: var(--advanced-tree-control-radius);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.advanced-tree-view__toggle:hover:not(:disabled) {
+    background-color: var(--advanced-tree-control-hover-background, var(--advanced-tree-control-hover));
+}
+
+.advanced-tree-view__toggle::before {
+    width: var(--advanced-tree-chevron-size);
+    height: var(--advanced-tree-chevron-size);
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    content: "";
+    transform: rotate(-45deg);
+    transition: transform 120ms ease;
+}
+
+.advanced-tree-view__toggle[aria-expanded="true"]::before {
+    transform: rotate(45deg);
+}
+
+.advanced-tree-view__toggle:disabled {
+    color: var(--advanced-tree-disabled-color, var(--advanced-tree-disabled-foreground));
+    cursor: default;
+}
+
+.advanced-tree-view__toggle:focus-visible {
+    outline: 2px solid var(--advanced-tree-focus-color, var(--advanced-tree-focus));
+    outline-offset: -2px;
+}
+
+.advanced-tree-view__row:focus-visible {
+    outline: 2px solid var(--advanced-tree-focus-color, var(--advanced-tree-focus));
+    outline-offset: -2px;
+}
+
+.advanced-tree-view__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.advanced-tree-view__loading {
+    box-sizing: border-box;
+    flex: 0 0 var(--advanced-tree-icon-size);
+    width: var(--advanced-tree-icon-size);
+    height: var(--advanced-tree-icon-size);
+    margin-inline-start: auto;
+    border: 2px solid var(--advanced-tree-spinner-track);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: advanced-tree-spin 0.8s linear infinite;
+}
+
+.advanced-tree-view__empty {
+    padding: var(--advanced-tree-row-padding-inline);
+    color: var(--advanced-tree-empty-color, var(--advanced-tree-muted-foreground));
+}
+
+@keyframes advanced-tree-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .advanced-tree-view__row,
+    .advanced-tree-view__toggle,
+    .advanced-tree-view__toggle::before {
+        transition: none;
+    }
+    .advanced-tree-view__loading {
+        animation: none;
+        border-top-color: var(--advanced-tree-spinner-track);
+    }
+}
