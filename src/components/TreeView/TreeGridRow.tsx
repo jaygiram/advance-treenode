@@ -2,11 +2,16 @@ import { CSSProperties, ReactElement, ReactNode } from "react";
 import { TreeIcon } from "./TreeIcon";
 import { TreeGridColumn, TreeNodeRowProps } from "./TreeView.types";
 
-type TreeGridIndentStyle = CSSProperties & { "--advanced-tree-indent-size": string };
+type TreeGridIndentStyle = CSSProperties & {
+    "--advanced-tree-indent-size": string;
+    "--advanced-tree-indent-level": string;
+};
 
 interface TreeGridRowProps<TMetadata = unknown, TSource = unknown>
     extends Omit<TreeNodeRowProps<TMetadata, TSource>, "positionInSet" | "setSize"> {
     columns: ReadonlyArray<TreeGridColumn<TMetadata, TSource>>;
+    rowStyle?: CSSProperties;
+    ariaRowIndex?: number;
 }
 
 const MAX_HIERARCHY_INDENT_WIDTH = 180;
@@ -28,13 +33,18 @@ export function TreeGridRow<TMetadata, TSource>({
     rowRef,
     selected = node.selected,
     tabIndex,
-    searchQuery = ""
+    searchQuery = "",
+    rowStyle,
+    ariaRowIndex
 }: TreeGridRowProps<TMetadata, TSource>): ReactElement {
     const indentSize =
         node.level > 0
             ? Math.min(DEFAULT_HIERARCHY_INDENT_SIZE, MAX_HIERARCHY_INDENT_WIDTH / node.level)
             : DEFAULT_HIERARCHY_INDENT_SIZE;
-    const indentStyle: TreeGridIndentStyle = { "--advanced-tree-indent-size": `${indentSize}px` };
+    const indentStyle: TreeGridIndentStyle = {
+        "--advanced-tree-indent-size": `${indentSize}px`,
+        "--advanced-tree-indent-level": String(node.level)
+    };
 
     const hasLabelColumn = columns.some(column => column.id === "label");
     const hasExpandedContent = expandedContent !== undefined && expandedContent !== null && expandedContent !== false;
@@ -70,27 +80,25 @@ export function TreeGridRow<TMetadata, TSource>({
             <div
                 ref={rowRef}
                 data-tree-node-id={node.id}
-                className={`advanced-tree__row${node.disabled ? " advanced-tree__row--disabled" : ""}${
-                    collapsing ? " advanced-tree__row--collapsing" : ""
-                }`}
+                className={`advanced-tree__row${rowStyle ? " advanced-tree__row--virtual" : ""}${
+                    node.disabled ? " advanced-tree__row--disabled" : ""
+                }${collapsing ? " advanced-tree__row--collapsing" : ""}`}
                 role="row"
                 aria-level={node.level + 1}
                 aria-expanded={node.expandable ? node.expanded : undefined}
                 aria-selected={selected}
                 aria-disabled={node.disabled}
                 aria-busy={node.loading}
+                aria-rowindex={ariaRowIndex}
                 tabIndex={tabIndex}
+                style={rowStyle}
                 onClick={onRowClick}
                 onDoubleClick={onRowDoubleClick}
                 onFocus={onFocus}
                 onKeyDown={onKeyDown}
             >
                 <div className="advanced-tree__hierarchy-cell" role="gridcell" aria-colindex={1}>
-                    <span className="advanced-tree__indentation" style={indentStyle} aria-hidden="true">
-                        {Array.from({ length: node.level }, (_, level) => (
-                            <span key={level} className="advanced-tree__indent" />
-                        ))}
-                    </span>
+                    <span className="advanced-tree__indentation" style={indentStyle} aria-hidden="true"></span>
                     {icons.placement === "left" && toggle}
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
                         {node.level + 1}

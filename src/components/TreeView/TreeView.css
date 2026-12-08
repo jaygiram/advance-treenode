@@ -220,20 +220,18 @@
     pointer-events: none;
 }
 
-.advanced-tree-view__indent {
-    position: relative;
-    flex: 0 0 var(--advanced-tree-indent-width);
+.advanced-tree-view__indentation {
+    display: block;
+    flex: 0 0 calc(var(--advanced-tree-indent-width) * var(--advanced-tree-indent-level));
     align-self: stretch;
-    width: var(--advanced-tree-indent-width);
-}
-
-.advanced-tree-view__indent::before {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 50%;
-    width: 1px;
-    background-color: var(--advanced-tree-guide);
-    content: "";
+    width: calc(var(--advanced-tree-indent-width) * var(--advanced-tree-indent-level));
+    background-image: repeating-linear-gradient(
+        to right,
+        transparent 0 calc(var(--advanced-tree-indent-width) / 2 - 0.5px),
+        var(--advanced-tree-guide) calc(var(--advanced-tree-indent-width) / 2 - 0.5px)
+            calc(var(--advanced-tree-indent-width) / 2 + 0.5px),
+        transparent calc(var(--advanced-tree-indent-width) / 2 + 0.5px) var(--advanced-tree-indent-width)
+    );
 }
 
 .advanced-tree-view__row:hover:not(.advanced-tree-view__row--disabled) {

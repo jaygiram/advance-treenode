@@ -172,6 +172,15 @@
     min-width: max-content;
 }
 
+.advanced-tree__body--virtual {
+    position: relative;
+}
+
+.advanced-tree__virtual-spacer {
+    width: 1px;
+    pointer-events: none;
+}
+
 .advanced-tree__row {
     min-height: var(--advanced-tree-row-height);
     border-block-end: 1px solid var(--advanced-tree-border-color);
@@ -179,6 +188,13 @@
     color: var(--advanced-tree-text-color);
     cursor: default;
     transition: background-color 120ms ease, color 120ms ease;
+}
+
+.advanced-tree__row--virtual {
+    position: absolute;
+    inset-inline: 0;
+    height: var(--advanced-tree-virtual-row-height, 2.25rem);
+    min-height: 0;
 }
 
 .advanced-tree__row:hover:not(.advanced-tree__row--disabled) {
@@ -235,25 +251,17 @@
 }
 
 .advanced-tree__indentation {
-    display: flex;
-    flex: 0 0 auto;
+    display: block;
+    flex: 0 0 calc(var(--advanced-tree-indent-size) * var(--advanced-tree-indent-level));
     align-self: stretch;
-    min-width: 0;
-}
-
-.advanced-tree__indent {
-    position: relative;
-    flex: 0 0 var(--advanced-tree-indent-size);
-    width: var(--advanced-tree-indent-size);
-}
-
-.advanced-tree__indent::before {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 50%;
-    width: 1px;
-    background: var(--advanced-tree-border-color);
-    content: "";
+    width: calc(var(--advanced-tree-indent-size) * var(--advanced-tree-indent-level));
+    background-image: repeating-linear-gradient(
+        to right,
+        transparent 0 calc(var(--advanced-tree-indent-size) / 2 - 0.5px),
+        var(--advanced-tree-guide) calc(var(--advanced-tree-indent-size) / 2 - 0.5px)
+            calc(var(--advanced-tree-indent-size) / 2 + 0.5px),
+        transparent calc(var(--advanced-tree-indent-size) / 2 + 0.5px) var(--advanced-tree-indent-size)
+    );
 }
 
 .advanced-tree__toggle,
@@ -316,11 +324,30 @@
 }
 
 .advanced-tree__preview {
+    max-width: 100%;
     max-height: 22rem;
 }
 
 .advanced-tree__preview-row {
     cursor: default;
+}
+
+.advanced-tree__preview-toolbar {
+    min-width: 0;
+}
+
+.advanced-tree__preview-toolbar .advanced-tree__search {
+    background: var(--advanced-tree-row-background);
+}
+
+.advanced-tree__preview-search-icon {
+    color: var(--advanced-tree-muted-color);
+    font-size: 1.125rem;
+    line-height: 1;
+}
+
+.advanced-tree__preview .advanced-tree__status-indicator {
+    flex: 0 0 auto;
 }
 
 .advanced-tree__preview-footnote {

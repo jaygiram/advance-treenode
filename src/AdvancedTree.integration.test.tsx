@@ -1,0 +1,272 @@
+/* global globalThis */
+import { strict as assert } from "node:assert";
+import { after, before, describe, it } from "node:test";
+import { act, createElement } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { JSDOM } from "jsdom";
+import type { ObjectItem } from "mendix";
+import type { AdvancedTreeContainerProps } from "../typings/AdvancedTreeProps";
+
+type AdvancedTreeComponent = typeof import("./AdvancedTree").AdvancedTree;
+
+let dom: JSDOM;
+let AdvancedTree: AdvancedTreeComponent;
+const originalCssLoader = require.extensions[".css"];
+
+before(async () => {
+    dom = new JSDOM("<!doctype html><html><body></body></html>");
+    Object.defineProperty(globalThis, "window", { configurable: true, value: dom.window });
+    Object.defineProperty(globalThis, "document", { configurable: true, value: dom.window.document });
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: dom.window.navigator });
+    Object.defineProperty(globalThis, "HTMLElement", { configurable: true, value: dom.window.HTMLElement });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
+    require.extensions[".css"] = () => undefined;
+    AdvancedTree = (await import("./AdvancedTree")).AdvancedTree;
+});
+
+after(() => {
+    dom.window.close();
+    if (originalCssLoader === undefined) {
+        delete require.extensions[".css"];
+    } else {
+        require.extensions[".css"] = originalCssLoader;
+    }
+});
+
+interface MountedTree {
+    container: HTMLDivElement;
+    root: Root;
+}
+
+const parent: ObjectItem = { id: "parent-guid" as ObjectItem["id"] };
+const child: ObjectItem = { id: "child-guid" as ObjectItem["id"] };
+const labels: Record<string, string> = { [parent.id]: "Assembly", [child.id]: "Part" };
+
+function createAction(execute: () => void, calls: ObjectItem[]): AdvancedTreeContainerProps["onClick"] {
+    return {
+        get: (item: ObjectItem) => {
+            calls.push(item);
+            return { canExecute: true, isExecuting: false, execute };
+        }
+    } as AdvancedTreeContainerProps["onClick"];
+}
+
+function createProps(overrides: Partial<AdvancedTreeContainerProps> = {}): AdvancedTreeContainerProps {
+    const dataSource = {
+        status: "available",
+        offset: 0,
+        limit: Number.POSITIVE_INFINITY,
+        sortOrder: [],
+        filter: undefined,
+        items: [parent, child],
+        hasMoreItems: false,
+        totalCount: 2
+    };
+    const props = {
+        class: "",
+        style: undefined,
+        dataSource,
+        labelAttribute: {
+            id: "Inventory.Part.Name",
+            get: (item: ObjectItem) => ({ status: "available", value: labels[item.id] })
+        },
+        hierarchyMode: "association",
+        parentAssociation: {
+            id: "Inventory.Part_Parent",
+            get: (item: ObjectItem) => ({ status: "available", value: item.id === child.id ? parent : undefined })
+        },
+        nodeIdStrategy: "objectGuid",
+        nodeIdAttribute: undefined,
+        parentIdAttribute: undefined,
+        orphanHandling: "error",
+        rootParentId: "",
+        headerType: "text",
+        customHeader: undefined,
+        expandedContent: undefined,
+        openNodeWhen: "icon",
+        startExpanded: false,
+        initialExpandDepth: 0,
+        animate: false,
+        showIcons: true,
+        iconPlacement: "left",
+        parentNodeIcon: undefined,
+        leafNodeIcon: undefined,
+        expandedIcon: undefined,
+        collapsedIcon: undefined,
+        iconSize: 16,
+        iconColor: "",
+        iconSpacing: 6,
+        showToolbar: false,
+        showSearch: false,
+        showExpandAll: false,
+        showCollapseAll: false,
+        searchPlaceholder: "Search nodes...",
+        onClick: undefined,
+        onDoubleClick: undefined,
+        onSelection: undefined,
+        onExpand: undefined,
+        onCollapse: undefined,
+        selectionMode: "single",
+        allowDeselection: false,
+        selectedNodes: { type: "Single", selection: undefined, setSelection: () => undefined },
+        selectedNodeId: { status: "available", readOnly: false, value: undefined, setValue: () => undefined },
+        hierarchyCaption: { value: "Assembly" },
+        columns: [],
+        ...overrides
+    };
+    return props as unknown as AdvancedTreeContainerProps;
+}
+
+function mount(props: AdvancedTreeContainerProps): MountedTree {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => root.render(createElement(AdvancedTree, props)));
+    return { container, root };
+}
+
+function unmount(tree: MountedTree): void {
+    act(() => tree.root.unmount());
+    tree.container.remove();
+}
+
+function getRow(container: HTMLElement, id: string): HTMLElement {
+    const row = container.querySelector(`[data-tree-node-id="${id}"]`);
+    assert.ok(row instanceof dom.window.HTMLElement);
+    return row;
+}
+
+describe("Advanced Tree Mendix selection and actions", () => {
+    it("writes the selected ObjectItem and ID and supplies the row context to actions", () => {
+        const selectedObjects: unknown[] = [];
+        const selectedIds: unknown[] = [];
+        const clickContexts: ObjectItem[] = [];
+        const selectionContexts: ObjectItem[] = [];
+        const doubleClickContexts: ObjectItem[] = [];
+        const expandContexts: ObjectItem[] = [];
+        const collapseContexts: ObjectItem[] = [];
+        const tree = mount(
+            createProps({
+                selectedNodes: {
+                    type: "Single",
+                    selection: undefined,
+                    setSelection: (value: ObjectItem | undefined) => {
+                        selectedObjects.push(value);
+                    },
+                    setKeepSelection: () => undefined
+                } as unknown as AdvancedTreeContainerProps["selectedNodes"],
+                selectedNodeId: {
+                    status: "available",
+                    readOnly: false,
+                    value: undefined,
+                    setValue: (value: string | undefined) => {
+                        selectedIds.push(value);
+                    }
+                } as unknown as AdvancedTreeContainerProps["selectedNodeId"],
+                onClick: createAction(() => undefined, clickContexts),
+                onSelection: createAction(() => undefined, selectionContexts),
+                onDoubleClick: createAction(() => undefined, doubleClickContexts),
+                onExpand: createAction(() => undefined, expandContexts),
+                onCollapse: createAction(() => undefined, collapseContexts)
+            })
+        );
+
+        try {
+            act(() => tree.container.querySelector<HTMLButtonElement>(".advanced-tree__toggle")?.click());
+            act(() => getRow(tree.container, child.id).click());
+            assert.deepEqual(selectedObjects, [child]);
+            assert.deepEqual(selectedIds, [child.id]);
+            assert.deepEqual(clickContexts, [child]);
+            assert.deepEqual(selectionContexts, [child]);
+
+            act(() => {
+                getRow(tree.container, parent.id).dispatchEvent(
+                    new dom.window.MouseEvent("dblclick", { bubbles: true, cancelable: true })
+                );
+            });
+            assert.deepEqual(doubleClickContexts, [parent]);
+
+            act(() => tree.container.querySelector<HTMLButtonElement>(".advanced-tree__toggle")?.click());
+            assert.deepEqual(expandContexts, [parent]);
+            act(() => tree.container.querySelector<HTMLButtonElement>(".advanced-tree__toggle")?.click());
+            assert.deepEqual(collapseContexts, [parent]);
+        } finally {
+            unmount(tree);
+        }
+    });
+
+    it("clears both Mendix selection outputs when the selected row is deselected", () => {
+        const selectionUpdates: unknown[] = [];
+        const idUpdates: unknown[] = [];
+        let currentSelection: ObjectItem | undefined;
+        let currentId: string | undefined;
+        const tree = mount(
+            createProps({
+                allowDeselection: true,
+                selectedNodes: {
+                    type: "Single",
+                    get selection() {
+                        return currentSelection;
+                    },
+                    setSelection: (value: ObjectItem | undefined) => {
+                        currentSelection = value;
+                        selectionUpdates.push(value);
+                    },
+                    setKeepSelection: () => undefined
+                } as unknown as AdvancedTreeContainerProps["selectedNodes"],
+                selectedNodeId: {
+                    status: "available",
+                    readOnly: false,
+                    get value() {
+                        return currentId;
+                    },
+                    setValue: (value: string | undefined) => {
+                        currentId = value;
+                        idUpdates.push(value);
+                    }
+                } as unknown as AdvancedTreeContainerProps["selectedNodeId"]
+            })
+        );
+
+        try {
+            act(() => getRow(tree.container, parent.id).click());
+            act(() => getRow(tree.container, parent.id).click());
+            assert.deepEqual(selectionUpdates, [parent, undefined]);
+            assert.deepEqual(idUpdates, [parent.id, undefined]);
+        } finally {
+            unmount(tree);
+        }
+    });
+
+    it("does not let a synchronous Mendix action error escape the interaction", () => {
+        let executeCount = 0;
+        let loggedCount = 0;
+        const originalConsoleError = console.error;
+        console.error = () => {
+            loggedCount++;
+        };
+        const tree = mount(
+            createProps({
+                onClick: {
+                    get: () => ({
+                        canExecute: true,
+                        isExecuting: false,
+                        execute: () => {
+                            executeCount++;
+                            throw new Error("Action failed");
+                        }
+                    })
+                } as unknown as AdvancedTreeContainerProps["onClick"]
+            })
+        );
+
+        try {
+            assert.doesNotThrow(() => act(() => getRow(tree.container, parent.id).click()));
+            assert.equal(executeCount, 1);
+            assert.equal(loggedCount, 1);
+        } finally {
+            console.error = originalConsoleError;
+            unmount(tree);
+        }
+    });
+});

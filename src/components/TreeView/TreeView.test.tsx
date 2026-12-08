@@ -118,6 +118,37 @@ describe("TreeView selection and events", () => {
         unmountTree(tree);
     });
 
+    it("filters matching parent nodes case-insensitively and preserves hidden selection", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Assembly", expanded: true },
+            { id: "branch", parentId: "root", label: "Paint shop" },
+            { id: "child", parentId: "branch", label: "Primer" },
+            { id: "other", parentId: "root", label: "Wheels" }
+        ]);
+        engine.selectNode("other");
+        const tree = mountTree(engine, { layout: "grid", columns: [], animate: false });
+
+        try {
+            act(() => engine.setSearchQuery("PAINT"));
+            assert.ok(getRow(tree.container, "root"));
+            assert.ok(getRow(tree.container, "branch"));
+            assert.equal(tree.container.querySelector('[data-tree-node-id="child"]'), null);
+            assert.equal(tree.container.querySelector('[data-tree-node-id="other"]'), null);
+            assert.equal(getRow(tree.container, "root").getAttribute("aria-expanded"), "true");
+            assert.equal(engine.isSelected("other"), true);
+
+            act(() => engine.setSearchQuery("no matching node"));
+            assert.equal(tree.container.querySelector('[role="status"]')?.textContent, "No matching tree items.");
+            assert.equal(tree.container.querySelectorAll('[role="row"]').length, 1);
+
+            act(() => engine.setSearchQuery(""));
+            assert.ok(getRow(tree.container, "other"));
+            assert.equal(engine.isSelected("other"), true);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
     it("searches and highlights the formatted value shown in a column", () => {
         const engine = createEngine([{ id: "root", parentId: null, label: "Revenue" }]);
         const tree = mountTree(engine, {
@@ -285,6 +316,48 @@ describe("TreeView selection and events", () => {
             assert.deepEqual(collapsed, [false]);
             assert.deepEqual(clicked, ["root"]);
             assert.deepEqual(doubleClicked, ["root"]);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("applies Expand All and Collapse All to eligible parents and disables inactive controls", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "child", parentId: "root", label: "Child" },
+            { id: "leaf", parentId: "child", label: "Leaf" },
+            { id: "other", parentId: null, label: "Other" }
+        ]);
+        const tree = mountTree(engine, {
+            layout: "grid",
+            showToolbar: true,
+            showSearch: false,
+            showExpandAll: true,
+            showCollapseAll: true
+        });
+
+        try {
+            const expand = Array.from(tree.container.querySelectorAll("button")).find(
+                button => button.textContent === "Expand all"
+            );
+            const collapse = Array.from(tree.container.querySelectorAll("button")).find(
+                button => button.textContent === "Collapse all"
+            );
+            assert.ok(expand instanceof dom.window.HTMLButtonElement);
+            assert.ok(collapse instanceof dom.window.HTMLButtonElement);
+            assert.equal(collapse.disabled, true);
+
+            click(expand);
+            assert.equal(engine.isExpanded("root"), true);
+            assert.equal(engine.isExpanded("child"), true);
+            assert.equal(engine.isExpanded("other"), false);
+            assert.equal(expand.disabled, true);
+            assert.equal(collapse.disabled, false);
+
+            click(collapse);
+            assert.equal(engine.isExpanded("root"), false);
+            assert.equal(engine.isExpanded("child"), false);
+            assert.equal(collapse.disabled, true);
         } finally {
             unmountTree(tree);
         }
@@ -549,6 +622,121 @@ describe("TreeView grid layout", () => {
         }
     });
 
+    it("virtualizes large expanded grids and moves keyboard focus to an offscreen row", () => {
+        const records = Array.from({ length: 1000 }, (_, index) => ({
+            id: `node-${index}`,
+            parentId: index === 0 ? null : "node-0",
+            label: `Node ${index}`
+        }));
+        const engine = createEngine(records);
+        act(() => engine.expandAll());
+        const tree = mountTree(engine, { layout: "grid", showToolbar: false });
+
+        try {
+            const viewport = tree.container.querySelector(".advanced-tree__viewport");
+            assert.ok(viewport instanceof dom.window.HTMLElement);
+            assert.equal(viewport.getAttribute("aria-rowcount"), "1001");
+            assert.equal(getRow(tree.container, "node-0").getAttribute("aria-rowindex"), "2");
+            assert.ok(tree.container.querySelectorAll(".advanced-tree__row").length < 60);
+            assert.ok(tree.container.querySelectorAll(".advanced-tree__row--virtual").length < 50);
+
+            press(getRow(tree.container, "node-0"), "End");
+
+            assert.equal(document.activeElement?.getAttribute("data-tree-node-id"), "node-999");
+            assert.equal(getRow(tree.container, "node-999").getAttribute("aria-rowindex"), "1001");
+            assert.ok(getRow(tree.container, "node-999"));
+            act(() => engine.setSearchQuery("Node 1"));
+            assert.ok(tree.container.querySelectorAll(".advanced-tree__row").length > 0);
+            act(() => engine.setSearchQuery(""));
+            assert.ok(tree.container.querySelectorAll(".advanced-tree__row").length > 0);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("keeps deep-tree indentation guides to one decorative element per node", () => {
+        const records = Array.from({ length: 1000 }, (_, index) => ({
+            id: `depth-${index}`,
+            parentId: index === 0 ? null : `depth-${index - 1}`,
+            label: `Depth ${index}`
+        }));
+        const engine = createEngine(records);
+        act(() => engine.expandAll());
+        const tree = mountTree(engine, { layout: "tree", showToolbar: false });
+
+        try {
+            assert.equal(tree.container.querySelectorAll(".advanced-tree-view__row").length, 1000);
+            assert.equal(tree.container.querySelectorAll(".advanced-tree-view__indentation").length, 1000);
+            assert.equal(tree.container.querySelectorAll(".advanced-tree-view__indentation > *").length, 0);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("keeps custom grid content on the non-virtualized layout path", () => {
+        const records = Array.from({ length: 350 }, (_, index) => ({
+            id: `custom-${index}`,
+            parentId: index === 0 ? null : "custom-0",
+            label: `Custom ${index}`
+        }));
+        const engine = createEngine(records);
+        act(() => engine.expandAll());
+        const tree = mountTree(engine, {
+            layout: "grid",
+            showToolbar: false,
+            columns: [
+                {
+                    id: "custom",
+                    title: "Custom content",
+                    width: 180,
+                    getValue: (node: { label: string }) => node.label,
+                    renderCell: (node: { label: string }) => createElement("span", null, node.label)
+                }
+            ]
+        });
+
+        try {
+            assert.equal(tree.container.querySelectorAll(".advanced-tree__row").length, 350);
+            assert.equal(tree.container.querySelector(".advanced-tree__row--virtual"), null);
+            assert.equal(tree.container.querySelectorAll(".advanced-tree__cell span").length, 350);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("notifies Collapse All with collapsed node snapshots without repeating subtree copies", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "child", parentId: "root", label: "Child" },
+            { id: "leaf", parentId: "child", label: "Leaf" }
+        ]);
+        act(() => engine.expandAll());
+        const collapsedNodes: Array<{ id: string; expanded: boolean; children: Array<{ id: string }> }> = [];
+        const tree = mountTree(engine, {
+            layout: "grid",
+            onNodeCollapse: (node: { id: string; expanded: boolean; children: Array<{ id: string }> }) =>
+                collapsedNodes.push(node)
+        });
+
+        try {
+            const collapseAllButton = Array.from(tree.container.querySelectorAll("button")).find(
+                button => button.textContent === "Collapse all"
+            );
+            assert.ok(collapseAllButton instanceof dom.window.HTMLButtonElement);
+            click(collapseAllButton);
+
+            assert.deepEqual(
+                collapsedNodes.map(node => node.id),
+                ["root", "child"]
+            );
+            assert.ok(collapsedNodes.every(node => !node.expanded));
+            assert.equal(collapsedNodes[0].children[0].id, "child");
+            assert.equal(collapsedNodes[1].children[0].id, "leaf");
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
     it("animates descendant removal and cleans up animated collapse-all state", async () => {
         const engine = createEngine([
             { id: "root", parentId: null, label: "Root" },
@@ -686,13 +874,15 @@ describe("TreeView grid layout", () => {
             const cells = deepRow.querySelectorAll('[role="gridcell"]');
             assert.equal(headers.length, cells.length);
             assert.equal(deepRow.getAttribute("aria-level"), "3");
-            assert.equal(deepRow.querySelectorAll(".advanced-tree__indent").length, 2);
+            const indentation = deepRow.querySelector(".advanced-tree__indentation");
+            assert.ok(indentation instanceof dom.window.HTMLElement);
+            assert.equal(indentation.style.getPropertyValue("--advanced-tree-indent-level"), "2");
             assert.equal(
                 deepRow.querySelector('[aria-colindex="4"]')?.getAttribute("title"),
                 "A long label that should remain in one truncated grid cell"
             );
-            assert.equal(deepRow.querySelector('[aria-colindex="2"] .advanced-tree__indent'), null);
-            assert.ok(deepRow.querySelector(".advanced-tree__indentation") instanceof dom.window.HTMLElement);
+            assert.equal(deepRow.querySelector('[aria-colindex="2"] .advanced-tree__indentation'), null);
+            assert.equal(indentation.children.length, 0);
 
             click(getToggle(tree.container, "root"));
             assert.equal(tree.container.querySelector('[data-tree-node-id="deep"]'), null);

@@ -211,9 +211,9 @@
                 <caption>Allow deselection</caption>
                 <description>Allow clicking or pressing Enter/Space on a selected node to deselect it.</description>
             </property>
-            <property key="selectedNodes" type="selection" dataSource="dataSource" required="false">
+            <property key="selectedNodes" type="selection" dataSource="dataSource" required="true">
                 <caption>Selected node objects</caption>
-                <description>Optional Mendix selection binding for selected datasource objects. Configure its cardinality to match Selection mode.</description>
+                <description>Required Mendix selection binding for selected datasource objects. Configure its cardinality to match Selection mode.</description>
                 <selectionTypes>
                     <selectionType name="Single" />
                     <selectionType name="Multi" />

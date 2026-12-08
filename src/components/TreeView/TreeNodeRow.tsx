@@ -1,4 +1,4 @@
-import { ReactElement } from "react";
+import { CSSProperties, ReactElement } from "react";
 import { TreeIcon } from "./TreeIcon";
 import { TreeNodeRowProps } from "./TreeView.types";
 
@@ -69,9 +69,11 @@ export function TreeNodeRow<TMetadata, TSource>({
                 onFocus={onFocus}
                 onKeyDown={onKeyDown}
             >
-                {Array.from({ length: node.level }, (_, level) => (
-                    <span key={level} className="advanced-tree-view__indent" aria-hidden="true" />
-                ))}
+                <span
+                    className="advanced-tree-view__indentation"
+                    style={{ "--advanced-tree-indent-level": node.level } as CSSProperties}
+                    aria-hidden="true"
+                />
                 {icons.placement === "right" ? (
                     <>
                         <span className="advanced-tree-view__node-content">

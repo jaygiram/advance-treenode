@@ -1,0 +1,66 @@
+/* global process */
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+
+interface XmlProperty {
+    $: Record<string, string>;
+    caption?: string[];
+    description?: string[];
+    selectionTypes?: Array<{ selectionType?: Array<{ $: { name: string } }> }>;
+    propertyGroup?: XmlProperty[];
+    property?: XmlProperty[];
+}
+
+interface ParsedWidgetXml {
+    widget: { properties: Array<{ propertyGroup: XmlProperty[] }> };
+}
+
+const localRequire = createRequire(join(process.cwd(), "package.json"));
+const parseStringPromise = localRequire("xml2js").parseStringPromise as (source: string) => Promise<ParsedWidgetXml>;
+const generateForWidget = localRequire("@mendix/pluggable-widgets-tools/dist/typings-generator/generate")
+    .generateForWidget as (widgetXml: unknown, widgetName: string) => string;
+const formatTypeScript = localRequire("@mendix/pluggable-widgets-tools/dist/utils/formatting").formatTypeScript as (
+    source: string
+) => Promise<string>;
+
+function getProperties(properties: XmlProperty[]): XmlProperty[] {
+    return properties.flatMap(property => [
+        ...(property.property ?? []),
+        ...(property.propertyGroup ?? []).flatMap(group => getProperties([group]))
+    ]);
+}
+
+describe("Advanced Tree Mendix widget XML", () => {
+    it("declares the selectedNodes binding required with the supported cardinalities", async () => {
+        const xml = await parseStringPromise(readFileSync(join(process.cwd(), "src/AdvancedTree.xml"), "utf8"));
+        const widgetProperties = xml.widget.properties[0].propertyGroup as XmlProperty[];
+        const selectedNodes = getProperties(widgetProperties).find(property => property.$.key === "selectedNodes");
+
+        assert.ok(selectedNodes);
+        assert.equal(selectedNodes.$.type, "selection");
+        assert.equal(selectedNodes.$.dataSource, "dataSource");
+        assert.equal(selectedNodes.$.required, "true");
+        assert.deepEqual(
+            selectedNodes.selectionTypes?.[0].selectionType?.map(selectionType => selectionType.$.name),
+            ["Single", "Multi"]
+        );
+
+        const typings = readFileSync(join(process.cwd(), "typings/AdvancedTreeProps.d.ts"), "utf8");
+        assert.match(typings, /^\s*selectedNodes: SelectionSingleValue \| SelectionMultiValue;/m);
+        assert.equal(typings.trim(), (await formatTypeScript(generateForWidget(xml, "AdvancedTree"))).trim());
+    });
+
+    it("contains unique top-level property keys and complete editor labels", async () => {
+        const xml = await parseStringPromise(readFileSync(join(process.cwd(), "src/AdvancedTree.xml"), "utf8"));
+        const widgetProperties = xml.widget.properties[0].propertyGroup as XmlProperty[];
+        const propertyGroups = widgetProperties.flatMap(group => group.property ?? []);
+        const keys = propertyGroups.map(property => property.$.key);
+
+        assert.ok(keys.every(key => key.length > 0));
+        assert.equal(new Set(keys).size, keys.length);
+        assert.ok(propertyGroups.every(property => property.$.type && property.caption?.[0] && property.description));
+    });
+});

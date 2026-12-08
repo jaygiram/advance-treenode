@@ -4,6 +4,7 @@ import {
     ReactElement,
     MouseEvent as ReactMouseEvent,
     ReactNode,
+    UIEvent as ReactUIEvent,
     useCallback,
     useEffect,
     useLayoutEffect,
@@ -26,6 +27,11 @@ type TreeViewStyle = CSSProperties & {
     "--advanced-tree-icon-spacing": string;
     "--advanced-tree-icon-color"?: string;
 };
+
+const GRID_VIRTUALIZATION_THRESHOLD = 300;
+const GRID_VIRTUALIZATION_OVERSCAN = 8;
+const DEFAULT_GRID_ROW_HEIGHT = 36;
+const DEFAULT_GRID_VIEWPORT_HEIGHT = 544;
 
 export function TreeView<TMetadata, TSource>({
     engine,
@@ -64,6 +70,10 @@ export function TreeView<TMetadata, TSource>({
     const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
     const [collapsingNodeIds, setCollapsingNodeIds] = useState<ReadonlySet<string>>(() => new Set());
     const rowRefs = useRef(new Map<string, HTMLDivElement>());
+    const pendingFocusedNodeId = useRef<string | null>(null);
+    const viewportRef = useRef<HTMLDivElement>(null);
+    const [viewportMetrics, setViewportMetrics] = useState({ scrollTop: 0, height: DEFAULT_GRID_VIEWPORT_HEIGHT });
+    const [virtualRowHeight, setVirtualRowHeight] = useState(DEFAULT_GRID_ROW_HEIGHT);
     const collapseTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
     const collapseNodeGroups = useRef(new Map<string, ReadonlySet<string>>());
     const collapseAllTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,6 +115,10 @@ export function TreeView<TMetadata, TSource>({
     }, [engine, selectionMode]);
 
     const visibleNodeById = useMemo(() => new Map(visibleNodes.map(node => [node.id, node])), [visibleNodes]);
+    const visibleIndexById = useMemo(
+        () => new Map(visibleNodes.map((node, index) => [node.id, index])),
+        [visibleNodes]
+    );
     const syncCollapsingNodeIds = useCallback((): void => {
         const ids = new Set<string>();
         collapseNodeGroups.current.forEach(group => group.forEach(id => ids.add(id)));
@@ -156,6 +170,78 @@ export function TreeView<TMetadata, TSource>({
         ...(iconColor === undefined || iconColor.trim() === "" ? {} : { "--advanced-tree-icon-color": iconColor })
     };
     const gridColumns: ReadonlyArray<TreeGridColumn<TMetadata, TSource>> = columns ?? [];
+    // Custom cells and expanded widgets may have variable heights, so keep those layouts fully rendered.
+    const virtualizeRows =
+        layout === "grid" &&
+        visibleNodes.length > GRID_VIRTUALIZATION_THRESHOLD &&
+        !animate &&
+        normalizedIconSize <= 36 &&
+        renderNodeHeader === undefined &&
+        renderExpandedContent === undefined &&
+        !gridColumns.some(column => column.renderCell !== undefined);
+    const virtualScrollTop = virtualizeRows
+        ? Math.min(
+              viewportMetrics.scrollTop,
+              Math.max(0, visibleNodes.length * virtualRowHeight - viewportMetrics.height)
+          )
+        : 0;
+    const virtualStartIndex = virtualizeRows
+        ? Math.max(0, Math.floor(virtualScrollTop / virtualRowHeight) - GRID_VIRTUALIZATION_OVERSCAN)
+        : 0;
+    const virtualEndIndex = virtualizeRows
+        ? Math.min(
+              visibleNodes.length,
+              Math.ceil((virtualScrollTop + viewportMetrics.height) / virtualRowHeight) + GRID_VIRTUALIZATION_OVERSCAN
+          )
+        : visibleNodes.length;
+    const renderedNodes = useMemo(
+        () => visibleNodes.slice(virtualStartIndex, virtualEndIndex),
+        [visibleNodes, virtualEndIndex, virtualStartIndex]
+    );
+    const handleViewportScroll = useCallback((event: ReactUIEvent<HTMLDivElement>): void => {
+        const element = event.currentTarget;
+        setViewportMetrics(current =>
+            current.scrollTop === element.scrollTop && current.height === element.clientHeight
+                ? current
+                : { scrollTop: element.scrollTop, height: element.clientHeight || current.height }
+        );
+    }, []);
+
+    useLayoutEffect(() => {
+        if (!virtualizeRows) {
+            return;
+        }
+        const viewport = viewportRef.current;
+        if (viewport === null) {
+            return;
+        }
+        const measure = (): void => {
+            const row = viewport.querySelector<HTMLElement>(".advanced-tree__row");
+            const measuredRowHeight = row?.getBoundingClientRect().height ?? 0;
+            setVirtualRowHeight(current =>
+                measuredRowHeight > 0 && Math.abs(current - measuredRowHeight) > 0.5 ? measuredRowHeight : current
+            );
+            setViewportMetrics(current => {
+                const height = viewport.clientHeight || current.height;
+                return height === current.height ? current : { ...current, height };
+            });
+        };
+        measure();
+        if (typeof ResizeObserver === "undefined") {
+            return;
+        }
+        const observer = new ResizeObserver(measure);
+        observer.observe(viewport);
+        return () => observer.disconnect();
+    }, [virtualizeRows]);
+
+    useLayoutEffect(() => {
+        const pendingNodeId = pendingFocusedNodeId.current;
+        if (pendingNodeId !== null && renderedNodes.some(node => node.id === pendingNodeId)) {
+            rowRefs.current.get(pendingNodeId)?.focus();
+            pendingFocusedNodeId.current = null;
+        }
+    }, [renderedNodes]);
     const gridTemplateColumns = [
         "minmax(260px, 320px)",
         ...gridColumns.map(column => {
@@ -207,14 +293,17 @@ export function TreeView<TMetadata, TSource>({
                 </div>
             )}
             <div
+                ref={viewportRef}
                 className="advanced-tree__viewport"
                 role="treegrid"
                 aria-label="Tree grid"
                 aria-multiselectable={selectionMode === "multiple"}
+                aria-rowcount={visibleNodes.length + 1}
+                onScroll={handleViewportScroll}
             >
                 <div className="advanced-tree__content" style={gridStyle}>
                     <div className="advanced-tree__header-group" role="rowgroup">
-                        <div className="advanced-tree__header-row" role="row">
+                        <div className="advanced-tree__header-row" role="row" aria-rowindex={1}>
                             <div
                                 className="advanced-tree__header-cell advanced-tree__hierarchy-header"
                                 role="columnheader"
@@ -237,21 +326,32 @@ export function TreeView<TMetadata, TSource>({
                             ))}
                         </div>
                     </div>
-                    <div className="advanced-tree__body" role="rowgroup">
+                    <div
+                        className={`advanced-tree__body${virtualizeRows ? " advanced-tree__body--virtual" : ""}`}
+                        role="rowgroup"
+                        style={virtualizeRows ? { height: visibleNodes.length * virtualRowHeight } : undefined}
+                    >
                         {visibleNodes.length === 0 && query ? (
                             <div className="advanced-tree__empty" role="status">
                                 No matching tree items.
                             </div>
                         ) : (
-                            body
+                            <>
+                                {virtualizeRows && (
+                                    <div
+                                        className="advanced-tree__virtual-spacer"
+                                        aria-hidden="true"
+                                        style={{ height: visibleNodes.length * virtualRowHeight }}
+                                    />
+                                )}
+                                {body}
+                            </>
                         )}
                     </div>
                 </div>
             </div>
         </div>
     );
-
-    const rootNodes = visibleNodes.filter(node => node.parentId === null);
 
     const effectiveFocusedNodeId = useMemo(() => {
         if (focusedNodeId !== null && visibleNodeById.has(focusedNodeId)) {
@@ -266,10 +366,29 @@ export function TreeView<TMetadata, TSource>({
         return currentNode?.id ?? visibleNodes[0]?.id ?? null;
     }, [engine, focusedNodeId, visibleNodeById, visibleNodes]);
 
-    const focusNode = useCallback((nodeId: string): void => {
-        setFocusedNodeId(nodeId);
-        rowRefs.current.get(nodeId)?.focus();
-    }, []);
+    const focusNode = useCallback(
+        (nodeId: string): void => {
+            setFocusedNodeId(nodeId);
+            const row = rowRefs.current.get(nodeId);
+            if (row !== undefined) {
+                pendingFocusedNodeId.current = null;
+                row.focus();
+                return;
+            }
+            const index = visibleIndexById.get(nodeId);
+            const viewport = viewportRef.current;
+            if (virtualizeRows && index !== undefined && viewport !== null) {
+                pendingFocusedNodeId.current = nodeId;
+                const nextTop = Math.max(
+                    0,
+                    index * virtualRowHeight - Math.max(0, viewport.clientHeight - virtualRowHeight)
+                );
+                viewport.scrollTop = nextTop;
+                setViewportMetrics(current => ({ ...current, scrollTop: nextTop }));
+            }
+        },
+        [virtualizeRows, virtualRowHeight, visibleIndexById]
+    );
 
     useEffect(() => {
         if (focusedNodeId !== null && effectiveFocusedNodeId !== null && focusedNodeId !== effectiveFocusedNodeId) {
@@ -389,8 +508,13 @@ export function TreeView<TMetadata, TSource>({
         cancelPendingCollapses();
         const previous = Array.from(engine.getState().expandedNodeIds);
         const notifyCollapsed = (): void => {
+            if (previous.length === 0 || onNodeCollapse === undefined) {
+                return;
+            }
+            const nodesById = new Map<string, TreeNode<TMetadata, TSource>>();
+            forEachTreeNode(engine.getRootNodes(), node => nodesById.set(node.id, node));
             previous.forEach(nodeId => {
-                const node = engine.getNode(nodeId);
+                const node = nodesById.get(nodeId);
                 if (node !== undefined && !engine.isExpanded(nodeId)) {
                     onNodeCollapse?.(node);
                 }
@@ -460,8 +584,7 @@ export function TreeView<TMetadata, TSource>({
                     : visibleNodeById.get(event.currentTarget.dataset.treeNodeId)) ??
                 (effectiveFocusedNodeId === null ? undefined : visibleNodeById.get(effectiveFocusedNodeId)) ??
                 visibleNodes[0];
-            const currentIndex =
-                currentNode === undefined ? -1 : visibleNodes.findIndex(node => node.id === currentNode.id);
+            const currentIndex = currentNode === undefined ? -1 : visibleIndexById.get(currentNode.id) ?? -1;
 
             switch (event.key) {
                 case "ArrowDown":
@@ -533,12 +656,13 @@ export function TreeView<TMetadata, TSource>({
             effectiveOpenNodeWhen,
             selectNode,
             toggleNode,
+            visibleIndexById,
             visibleNodeById,
             visibleNodes
         ]
     );
 
-    if (rootNodes.length === 0) {
+    if (visibleNodes.length === 0) {
         if (layout === "grid") {
             return renderGrid(
                 <div className="advanced-tree__empty" role="status">
@@ -557,44 +681,56 @@ export function TreeView<TMetadata, TSource>({
     }
 
     const siblingPositions = new Map<string, { position: number; setSize: number }>();
-    rootNodes.forEach((node, index) => {
-        siblingPositions.set(node.id, { position: index + 1, setSize: rootNodes.length });
-    });
-    visibleNodes.forEach(parent => {
-        parent.children.forEach((node, index) => {
-            siblingPositions.set(node.id, { position: index + 1, setSize: parent.children.length });
+    if (layout !== "grid") {
+        const rootNodes = visibleNodes.filter(node => node.parentId === null);
+        rootNodes.forEach((node, index) => {
+            siblingPositions.set(node.id, { position: index + 1, setSize: rootNodes.length });
         });
-    });
+        visibleNodes.forEach(parent => {
+            parent.children.forEach((node, index) => {
+                siblingPositions.set(node.id, { position: index + 1, setSize: parent.children.length });
+            });
+        });
+    }
 
     if (layout === "grid") {
         return renderGrid(
-            visibleNodes.map(node => (
-                <TreeGridRow
-                    key={node.id}
-                    node={node}
-                    columns={gridColumns}
-                    searchQuery={query}
-                    headerContent={renderNodeHeader?.(node)}
-                    expandedContent={node.expanded ? renderExpandedContent?.(node) : undefined}
-                    onFocus={() => setFocusedNodeId(node.id)}
-                    onKeyDown={handleKeyDown}
-                    onRowClick={event => handleNodeClick(event, node)}
-                    onRowDoubleClick={event => handleNodeDoubleClick(event, node)}
-                    onToggle={() => toggleNode(node.id)}
-                    collapsing={collapsingNodeIds.has(node.id)}
-                    icons={iconOptions}
-                    isParent={engine.hasChildren(node.id)}
-                    rowRef={element => {
-                        if (element === null) {
-                            rowRefs.current.delete(node.id);
-                        } else {
-                            rowRefs.current.set(node.id, element);
+            renderedNodes.map((node, renderedIndex) => {
+                const index = virtualStartIndex + renderedIndex;
+                return (
+                    <TreeGridRow
+                        key={node.id}
+                        node={node}
+                        columns={gridColumns}
+                        searchQuery={query}
+                        rowStyle={
+                            virtualizeRows
+                                ? { top: index * virtualRowHeight, height: virtualRowHeight, minHeight: 0 }
+                                : undefined
                         }
-                    }}
-                    selected={state.selectedNodeIds.has(node.id)}
-                    tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
-                />
-            ))
+                        ariaRowIndex={index + 2}
+                        headerContent={renderNodeHeader?.(node)}
+                        expandedContent={node.expanded ? renderExpandedContent?.(node) : undefined}
+                        onFocus={() => setFocusedNodeId(node.id)}
+                        onKeyDown={handleKeyDown}
+                        onRowClick={event => handleNodeClick(event, node)}
+                        onRowDoubleClick={event => handleNodeDoubleClick(event, node)}
+                        onToggle={() => toggleNode(node.id)}
+                        collapsing={collapsingNodeIds.has(node.id)}
+                        icons={iconOptions}
+                        isParent={engine.hasChildren(node.id)}
+                        rowRef={element => {
+                            if (element === null) {
+                                rowRefs.current.delete(node.id);
+                            } else {
+                                rowRefs.current.set(node.id, element);
+                            }
+                        }}
+                        selected={state.selectedNodeIds.has(node.id)}
+                        tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
+                    />
+                );
+            })
         );
     }
 
