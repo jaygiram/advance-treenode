@@ -94,7 +94,13 @@ export function getCellPresentation(value: unknown, options: ConditionalStyleOpt
             const backgroundColor = options[`${variant}BackgroundColor` as const];
             const style = compactPresentation({ color, backgroundColor });
             return options.showStatusIndicator
-                ? { ...style, statusColor: color || backgroundColor || "currentColor" }
+                ? {
+                      ...style,
+                      statusColor:
+                          color ||
+                          backgroundColor ||
+                          `var(--advanced-tree-${variant === "zero" ? "neutral" : variant}-color)`
+                  }
                 : style;
         }
     }

@@ -1,13 +1,4 @@
 .advanced-tree__grid {
-    --advanced-tree-header-background: #f1f4f8;
-    --advanced-tree-row-background: #ffffff;
-    --advanced-tree-border-color: #dce2e9;
-    --advanced-tree-hover-background: #f4f7fb;
-    --advanced-tree-selected-background: #e4edfb;
-    --advanced-tree-expanded-background: #f8fafc;
-    --advanced-tree-text-color: #202a35;
-    --advanced-tree-muted-color: #687482;
-    --advanced-tree-focus-color: #2368d1;
     --advanced-tree-indent-size: 0.875rem;
     --advanced-tree-row-height: 2.25rem;
     --advanced-tree-column-gap: 0.375rem;
@@ -15,7 +6,7 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    color: var(--advanced-tree-text-color);
+    color: var(--advanced-tree-foreground);
     font: inherit;
 }
 
@@ -66,8 +57,8 @@
 .advanced-tree__header-row {
     min-height: 2.5rem;
     border-block-end: 1px solid var(--advanced-tree-border-color);
-    color: var(--advanced-tree-muted-color);
-    font-size: 0.75rem;
+    color: var(--advanced-tree-header-foreground);
+    font-size: var(--advanced-tree-font-size);
     font-weight: 650;
     letter-spacing: 0.035em;
     text-transform: uppercase;
@@ -338,20 +329,6 @@
     font-size: 0.75rem;
 }
 
-@media (prefers-color-scheme: dark) {
-    .advanced-tree__grid {
-        --advanced-tree-header-background: #252d37;
-        --advanced-tree-row-background: #1c222b;
-        --advanced-tree-border-color: #38414d;
-        --advanced-tree-hover-background: #29313c;
-        --advanced-tree-selected-background: #29466b;
-        --advanced-tree-expanded-background: #222b35;
-        --advanced-tree-text-color: #e7ebf0;
-        --advanced-tree-muted-color: #a5aebb;
-        --advanced-tree-focus-color: #82b4ff;
-    }
-}
-
 @keyframes advanced-tree-grid-spin {
     to {
         transform: rotate(360deg);
@@ -448,6 +425,7 @@
 
 .advanced-tree__cell mark {
     padding: 0;
-    background: color-mix(in srgb, #f4c542 45%, transparent);
+    border-radius: 0.125rem;
+    background: color-mix(in srgb, var(--advanced-tree-warning-color) 30%, transparent);
     color: inherit;
 }

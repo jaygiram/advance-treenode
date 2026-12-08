@@ -1,16 +1,81 @@
-.advanced-tree-view {
-    --advanced-tree-background: light-dark(#ffffff, #1c222b);
-    --advanced-tree-foreground: light-dark(#202a35, #e7ebf0);
-    --advanced-tree-muted-foreground: light-dark(#687482, #a5aebb);
-    --advanced-tree-border-color: light-dark(#e1e6ec, #343c48);
-    --advanced-tree-hover-surface: light-dark(#f3f6f9, #29313c);
-    --advanced-tree-selected-surface: light-dark(#e4edfb, #29466b);
-    --advanced-tree-selected-foreground: light-dark(#183d70, #eaf2ff);
-    --advanced-tree-focus: light-dark(#2368d1, #82b4ff);
-    --advanced-tree-disabled-foreground: light-dark(#737e8a, #8993a0);
-    --advanced-tree-guide: light-dark(#d8dee7, #414a57);
-    --advanced-tree-control-hover: light-dark(#e9eef4, #394454);
-    --advanced-tree-spinner-track: light-dark(#cbd4df, #515c69);
+.advanced-tree-view,
+.advanced-tree__grid {
+    --advanced-tree-background: var(--advanced-tree-bg, var(--bg-color, light-dark(#ffffff, #1c222b)));
+    --advanced-tree-header-background: var(
+        --advanced-tree-header-bg,
+        var(--bg-color-secondary, light-dark(#f1f4f8, #252d37))
+    );
+    --advanced-tree-toolbar-background: var(
+        --advanced-tree-toolbar-bg,
+        var(--bg-color-secondary, var(--advanced-tree-background))
+    );
+    --advanced-tree-row-background: var(--advanced-tree-row-bg, var(--advanced-tree-background));
+    --advanced-tree-row-alt-background: var(--advanced-tree-row-alt-bg, var(--advanced-tree-row-background));
+    --advanced-tree-foreground: var(--advanced-tree-text, var(--font-color-default, light-dark(#202a35, #e7ebf0)));
+    --advanced-tree-header-foreground: var(
+        --advanced-tree-header-text,
+        var(--font-color-header, var(--advanced-tree-foreground))
+    );
+    --advanced-tree-muted-foreground: var(
+        --advanced-tree-text-muted,
+        var(--font-color-detail, light-dark(#687482, #a5aebb))
+    );
+    --advanced-tree-border-color: var(
+        --advanced-tree-border,
+        var(--border-color-default, light-dark(#e1e6ec, #38414d))
+    );
+    --advanced-tree-divider-color: var(--advanced-tree-divider, var(--advanced-tree-border-color));
+    --advanced-tree-hover-surface: var(
+        --advanced-tree-hover-bg,
+        var(
+            --brand-default-hover,
+            var(
+                --brand-primary-50,
+                color-mix(in srgb, var(--advanced-tree-foreground) 6%, var(--advanced-tree-background))
+            )
+        )
+    );
+    --advanced-tree-selected-surface: var(
+        --advanced-tree-selected-bg,
+        var(
+            --grid-bg-selected,
+            var(
+                --brand-primary-100,
+                color-mix(in srgb, var(--brand-primary, #2368d1) 12%, var(--advanced-tree-background))
+            )
+        )
+    );
+    --advanced-tree-selected-foreground: var(
+        --advanced-tree-selected-text,
+        var(--font-color-default, var(--advanced-tree-foreground))
+    );
+    --advanced-tree-focus: var(--advanced-tree-focus-outline, var(--brand-primary, light-dark(#2368d1, #82b4ff)));
+    --advanced-tree-focus-color: var(--advanced-tree-focus);
+    --advanced-tree-text-color: var(--advanced-tree-foreground);
+    --advanced-tree-muted-color: var(--advanced-tree-muted-foreground);
+    --advanced-tree-hover-background: var(--advanced-tree-hover-surface);
+    --advanced-tree-selected-background: var(--advanced-tree-selected-surface);
+    --advanced-tree-disabled-foreground: var(--font-color-detail, light-dark(#737e8a, #a5aebb));
+    --advanced-tree-guide: var(--advanced-tree-divider-color);
+    --advanced-tree-control-hover: var(--advanced-tree-hover-surface);
+    --advanced-tree-spinner-track: var(--advanced-tree-divider-color);
+    --advanced-tree-expanded-background: var(
+        --advanced-tree-expanded-bg,
+        var(--bg-color-secondary, light-dark(#f8fafc, #222b35))
+    );
+    --advanced-tree-positive-color: var(
+        --advanced-tree-positive,
+        var(--brand-success-700, var(--brand-success, light-dark(#237a3b, #86d99a)))
+    );
+    --advanced-tree-negative-color: var(
+        --advanced-tree-negative,
+        var(--brand-danger-700, var(--brand-danger, light-dark(#b4232d, #ff9298)))
+    );
+    --advanced-tree-warning-color: var(
+        --advanced-tree-warning,
+        var(--brand-warning-700, var(--brand-warning, light-dark(#8a5a00, #f0c36c)))
+    );
+    --advanced-tree-neutral-color: var(--advanced-tree-neutral, var(--font-color-detail, light-dark(#687482, #a5aebb)));
     --advanced-tree-row-height: 2rem;
     --advanced-tree-row-padding-inline: 0.375rem;
     --advanced-tree-row-padding-block: 0.125rem;
@@ -18,9 +83,9 @@
     --advanced-tree-icon-size: 1rem;
     --advanced-tree-chevron-size: 0.35rem;
     --advanced-tree-toggle-size: 1.5rem;
-    --advanced-tree-font-size: 0.875rem;
-    --advanced-tree-border-radius: 0.375rem;
-    --advanced-tree-control-radius: 0.25rem;
+    --advanced-tree-font-size: var(--font-size-default, 0.875rem);
+    --advanced-tree-border-radius: var(--border-radius-default, 0.375rem);
+    --advanced-tree-control-radius: var(--border-radius-s, 0.25rem);
     box-sizing: border-box;
     display: block;
     width: 100%;
@@ -32,29 +97,68 @@
     border: 1px solid var(--advanced-tree-border-color);
     border-radius: var(--advanced-tree-row-radius, var(--advanced-tree-border-radius));
     background-color: var(--advanced-tree-background);
-    color: var(--advanced-tree-color, var(--advanced-tree-foreground));
+    color: var(--advanced-tree-foreground);
     color-scheme: light dark;
-    font: inherit;
+    font-family: var(--font-family-base, inherit);
     font-size: var(--advanced-tree-font-size);
 }
-
 
 /* Use these classes to override the adaptive system theme. */
 
 .advanced-tree-view--light,
-.advanced-tree-view[data-theme="light"] {
+.advanced-tree-view[data-theme="light"],
+.advanced-tree__grid--light,
+.advanced-tree__grid[data-theme="light"] {
     color-scheme: light;
 }
 
 .advanced-tree-view--dark,
-.advanced-tree-view[data-theme="dark"] {
+.advanced-tree-view[data-theme="dark"],
+.advanced-tree__grid--dark,
+.advanced-tree__grid[data-theme="dark"] {
     color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-    .advanced-tree-view:not(.advanced-tree-view--light):not(.advanced-tree-view--dark):not([data-theme="light"]):not( [data-theme="dark"]) {
-        color-scheme: dark;
-    }
+.advanced-tree-view--dark,
+.advanced-tree-view[data-theme="dark"],
+.advanced-tree__grid--dark,
+.advanced-tree__grid[data-theme="dark"] {
+    --advanced-tree-positive-color: var(
+        --advanced-tree-positive,
+        var(--brand-success-300, var(--brand-success, #86d99a))
+    );
+    --advanced-tree-negative-color: var(
+        --advanced-tree-negative,
+        var(--brand-danger-300, var(--brand-danger, #ff9298))
+    );
+    --advanced-tree-warning-color: var(
+        --advanced-tree-warning,
+        var(--brand-warning-300, var(--brand-warning, #f0c36c))
+    );
+    --advanced-tree-neutral-color: var(--advanced-tree-neutral, var(--font-color-detail, #a5aebb));
+}
+
+:root.theme-light .advanced-tree-view,
+:root.theme-light .advanced-tree__grid {
+    color-scheme: light;
+}
+
+:root.theme-dark .advanced-tree-view,
+:root.theme-dark .advanced-tree__grid {
+    color-scheme: dark;
+    --advanced-tree-positive-color: var(
+        --advanced-tree-positive,
+        var(--brand-success-300, var(--brand-success, #86d99a))
+    );
+    --advanced-tree-negative-color: var(
+        --advanced-tree-negative,
+        var(--brand-danger-300, var(--brand-danger, #ff9298))
+    );
+    --advanced-tree-warning-color: var(
+        --advanced-tree-warning,
+        var(--brand-warning-300, var(--brand-warning, #f0c36c))
+    );
+    --advanced-tree-neutral-color: var(--advanced-tree-neutral, var(--font-color-detail, #a5aebb));
 }
 
 .advanced-tree-view__tree {
@@ -69,6 +173,8 @@
     flex-wrap: wrap;
     gap: 0.375rem;
     padding: 0.375rem;
+    background: var(--advanced-tree-toolbar-background);
+    color: var(--advanced-tree-foreground);
 }
 
 .advanced-tree-view__toolbar button,
@@ -98,7 +204,7 @@
     min-height: var(--advanced-tree-row-height);
     padding-block: var(--advanced-tree-row-padding-block);
     padding-inline: var(--advanced-tree-row-padding-inline);
-    border-block-end: 1px solid var(--advanced-tree-border-color);
+    border-block-end: 1px solid var(--advanced-tree-divider-color);
     border-radius: var(--advanced-tree-row-radius, var(--advanced-tree-border-radius));
     color: inherit;
     transition: background-color 120ms ease, color 120ms ease;
