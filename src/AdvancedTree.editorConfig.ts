@@ -100,6 +100,16 @@ export type PreviewProps =
     | DatasourceProps;
 
 const ATTRIBUTE_MODE_ONLY_PROPERTIES = ["nodeIdStrategy", "nodeIdAttribute", "parentIdAttribute", "rootParentId"];
+const ICON_PROPERTIES = [
+    "iconPlacement",
+    "parentNodeIcon",
+    "leafNodeIcon",
+    "expandedIcon",
+    "collapsedIcon",
+    "iconSize",
+    "iconColor",
+    "iconSpacing"
+];
 
 export function getProperties(
     values: AdvancedTreePreviewProps,
@@ -117,23 +127,39 @@ export function getProperties(
     if (values.headerType !== "custom") {
         hidden.add("customHeader");
     }
+    if (!values.showIcons) {
+        ICON_PROPERTIES.forEach(key => hidden.add(key));
+    } else if (values.iconPlacement === "none") {
+        hidden.add("expandedIcon");
+        hidden.add("collapsedIcon");
+    }
+    if (!values.showToolbar) {
+        hidden.add("showSearch");
+        hidden.add("showExpandAll");
+        hidden.add("showCollapseAll");
+        hidden.add("searchPlaceholder");
+    } else if (!values.showSearch) {
+        hidden.add("searchPlaceholder");
+    }
 
-    return defaultProperties.map(group => ({
-        ...group,
-        properties: group.properties
-            ?.filter(property => !hidden.has(property.key))
-            .map(property =>
-                property.key === "columns"
-                    ? {
-                          ...property,
-                          objects: property.objects?.map((object, index) => ({
-                              ...object,
-                              properties: filterColumnProperties(object.properties, values.columns[index])
-                          }))
-                      }
-                    : property
-            )
-    }));
+    return defaultProperties
+        .filter(group => values.showIcons || group.caption !== "Icon Appearance")
+        .map(group => ({
+            ...group,
+            properties: group.properties
+                ?.filter(property => !hidden.has(property.key))
+                .map(property =>
+                    property.key === "columns"
+                        ? {
+                              ...property,
+                              objects: property.objects?.map((object, index) => ({
+                                  ...object,
+                                  properties: filterColumnProperties(object.properties, values.columns[index])
+                              }))
+                          }
+                        : property
+                )
+        }));
 }
 
 function filterColumnProperties(
@@ -145,18 +171,105 @@ function filterColumnProperties(
     }
 
     const hidden = new Set<string>(["attribute", "dynamicText", "content"]);
+    const isAttributeColumn = column.showContentAs === "attribute" && column.attribute !== "";
     hidden.delete(column.showContentAs === "customContent" ? "content" : column.showContentAs);
     if (column.width !== "manual") {
         hidden.add("size");
     }
-    return groups.map(group => ({
-        ...group,
-        properties: group.properties?.filter(property => !hidden.has(property.key))
-    }));
+    if (!isAttributeColumn) {
+        hidden.add("formatType");
+        hidden.add("locale");
+        hidden.add("minimumFractionDigits");
+        hidden.add("maximumFractionDigits");
+        hidden.add("currencyCode");
+        hidden.add("useGrouping");
+        hidden.add("conditionalStyling");
+        hidden.add("conditionOperator");
+        hidden.add("comparisonValue");
+        hidden.add("conditionalTextColor");
+        hidden.add("conditionalBackgroundColor");
+        hidden.add("conditionalFontWeight");
+        hidden.add("showStatusIndicator");
+        hidden.add("varianceStyling");
+        hidden.add("positiveTextColor");
+        hidden.add("positiveBackgroundColor");
+        hidden.add("negativeTextColor");
+        hidden.add("negativeBackgroundColor");
+        hidden.add("zeroTextColor");
+        hidden.add("zeroBackgroundColor");
+    } else {
+        if (column.formatType === "none") {
+            ["locale", "minimumFractionDigits", "maximumFractionDigits", "currencyCode", "useGrouping"].forEach(key =>
+                hidden.add(key)
+            );
+        } else if (column.formatType === "integer") {
+            hidden.add("minimumFractionDigits");
+            hidden.add("maximumFractionDigits");
+        } else if (column.formatType !== "currency") {
+            hidden.add("currencyCode");
+        }
+        if (!column.conditionalStyling) {
+            [
+                "conditionOperator",
+                "comparisonValue",
+                "conditionalTextColor",
+                "conditionalBackgroundColor",
+                "conditionalFontWeight"
+            ].forEach(key => hidden.add(key));
+        }
+        if (["positive", "negative", "zero", "empty"].includes(column.conditionOperator)) {
+            hidden.add("comparisonValue");
+        }
+        if (!column.varianceStyling) {
+            [
+                "positiveTextColor",
+                "positiveBackgroundColor",
+                "negativeTextColor",
+                "negativeBackgroundColor",
+                "zeroTextColor",
+                "zeroBackgroundColor"
+            ].forEach(key => hidden.add(key));
+        }
+        if (!column.conditionalStyling && !column.varianceStyling) {
+            hidden.add("showStatusIndicator");
+        }
+    }
+
+    return groups
+        .filter(group => {
+            if (group.caption === "Number Formatting") {
+                return isAttributeColumn;
+            }
+            if (group.caption === "Conditional Styling") {
+                return isAttributeColumn;
+            }
+            return true;
+        })
+        .map(group => ({
+            ...group,
+            properties: group.properties?.filter(property => !hidden.has(property.key))
+        }));
 }
 
 export function check(values: AdvancedTreePreviewProps): Problem[] {
     const problems: Problem[] = [];
+
+    const expectedSelectionType = values.selectionMode === "multiple" ? "Multi" : "Single";
+    if (values.selectedNodes !== expectedSelectionType) {
+        problems.push({
+            property: "selectedNodes",
+            severity: "error",
+            message: `Configure the Selected node objects binding as ${expectedSelectionType} to match Selection mode.`
+        });
+    }
+
+    if (values.openNodeWhen === "icon" && (!values.showIcons || values.iconPlacement === "none")) {
+        problems.push({
+            property: "openNodeWhen",
+            severity: "warning",
+            message: "The expand/collapse icon is hidden, so the node opens from its header instead."
+        });
+    }
 
     if (values.hierarchyMode === "association") {
         if (!values.parentAssociation) {

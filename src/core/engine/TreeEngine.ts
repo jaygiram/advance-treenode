@@ -118,6 +118,20 @@ export class TreeEngine<TMetadata = unknown, TSource = unknown> {
         }
     }
 
+    /** Expands expandable nodes above the requested zero-based depth. Depth 1 expands roots. */
+    expandToDepth(depth: number): void {
+        const normalizedDepth = Number.isFinite(depth) ? Math.max(0, Math.floor(depth)) : 0;
+        const expandedNodeIds = new Set<string>();
+        this.nodesById.forEach(node => {
+            if (node.expandable && node.level < normalizedDepth) {
+                expandedNodeIds.add(node.id);
+            }
+        });
+        if (!setsEqual(this.stateValue.expandedNodeIds, expandedNodeIds)) {
+            this.updateState({ expandedNodeIds });
+        }
+    }
+
     collapseAll(): void {
         if (this.stateValue.expandedNodeIds.size > 0) {
             this.updateState({ expandedNodeIds: new Set<string>() });
@@ -153,6 +167,30 @@ export class TreeEngine<TMetadata = unknown, TSource = unknown> {
 
     isExpandable(nodeId: string): boolean {
         return this.nodesById.get(nodeId)?.expandable ?? false;
+    }
+
+    hasChildren(nodeId: string): boolean {
+        return (this.nodesById.get(nodeId)?.children.length ?? 0) > 0;
+    }
+
+    setSearchQuery(query: string): void {
+        const searchQuery = query.trim();
+        if (searchQuery !== this.stateValue.searchQuery) {
+            this.updateState({ searchQuery });
+        }
+    }
+
+    canExpandAll(): boolean {
+        for (const node of this.nodesById.values()) {
+            if (node.expandable && !this.stateValue.expandedNodeIds.has(node.id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    canCollapseAll(): boolean {
+        return this.stateValue.expandedNodeIds.size > 0;
     }
 
     selectNode(nodeId: string): void {

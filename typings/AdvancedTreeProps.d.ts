@@ -5,11 +5,16 @@
  */
 import {
     DynamicValue,
+    EditableValue,
+    ListActionValue,
     ListAttributeValue,
     ListExpressionValue,
     ListReferenceValue,
     ListValue,
-    ListWidgetValue
+    ListWidgetValue,
+    SelectionMultiValue,
+    SelectionSingleValue,
+    WebIcon
 } from "mendix";
 import { ComponentType, CSSProperties, ReactNode } from "react";
 import { Big } from "big.js";
@@ -24,11 +29,31 @@ export type HeaderTypeEnum = "text" | "custom";
 
 export type OpenNodeWhenEnum = "header" | "icon";
 
+export type IconPlacementEnum = "left" | "right" | "none";
+
+export type SelectionModeEnum = "single" | "multiple";
+
 export type ShowContentAsEnum = "attribute" | "dynamicText" | "customContent";
 
 export type WidthEnum = "autoFill" | "manual";
 
 export type AlignmentEnum = "left" | "center" | "right";
+
+export type FormatTypeEnum = "none" | "integer" | "decimal" | "percentage" | "currency";
+
+export type ConditionOperatorEnum =
+    | "greaterThan"
+    | "lessThan"
+    | "equal"
+    | "notEqual"
+    | "greaterThanOrEqual"
+    | "lessThanOrEqual"
+    | "positive"
+    | "negative"
+    | "zero"
+    | "empty";
+
+export type ConditionalFontWeightEnum = "normal" | "medium" | "bold";
 
 export interface ColumnsType {
     header?: DynamicValue<string>;
@@ -39,6 +64,26 @@ export interface ColumnsType {
     width: WidthEnum;
     size: number;
     alignment: AlignmentEnum;
+    formatType: FormatTypeEnum;
+    locale: string;
+    minimumFractionDigits: number;
+    maximumFractionDigits: number;
+    currencyCode: string;
+    useGrouping: boolean;
+    conditionalStyling: boolean;
+    conditionOperator: ConditionOperatorEnum;
+    comparisonValue: string;
+    conditionalTextColor: string;
+    conditionalBackgroundColor: string;
+    conditionalFontWeight: ConditionalFontWeightEnum;
+    showStatusIndicator: boolean;
+    varianceStyling: boolean;
+    positiveTextColor: string;
+    positiveBackgroundColor: string;
+    negativeTextColor: string;
+    negativeBackgroundColor: string;
+    zeroTextColor: string;
+    zeroBackgroundColor: string;
 }
 
 export interface ColumnsPreviewType {
@@ -50,6 +95,26 @@ export interface ColumnsPreviewType {
     width: WidthEnum;
     size: number | null;
     alignment: AlignmentEnum;
+    formatType: FormatTypeEnum;
+    locale: string;
+    minimumFractionDigits: number | null;
+    maximumFractionDigits: number | null;
+    currencyCode: string;
+    useGrouping: boolean;
+    conditionalStyling: boolean;
+    conditionOperator: ConditionOperatorEnum;
+    comparisonValue: string;
+    conditionalTextColor: string;
+    conditionalBackgroundColor: string;
+    conditionalFontWeight: ConditionalFontWeightEnum;
+    showStatusIndicator: boolean;
+    varianceStyling: boolean;
+    positiveTextColor: string;
+    positiveBackgroundColor: string;
+    negativeTextColor: string;
+    negativeBackgroundColor: string;
+    zeroTextColor: string;
+    zeroBackgroundColor: string;
 }
 
 export interface AdvancedTreeContainerProps {
@@ -58,7 +123,7 @@ export interface AdvancedTreeContainerProps {
     style?: CSSProperties;
     tabIndex?: number;
     dataSource: ListValue;
-    labelAttribute: ListAttributeValue<string>;
+    labelAttribute?: ListAttributeValue<string>;
     hierarchyMode: HierarchyModeEnum;
     parentAssociation?: ListReferenceValue;
     nodeIdStrategy: NodeIdStrategyEnum;
@@ -71,7 +136,31 @@ export interface AdvancedTreeContainerProps {
     expandedContent?: ListWidgetValue;
     openNodeWhen: OpenNodeWhenEnum;
     startExpanded: boolean;
+    initialExpandDepth: number;
     animate: boolean;
+    showIcons: boolean;
+    iconPlacement: IconPlacementEnum;
+    parentNodeIcon?: DynamicValue<WebIcon>;
+    leafNodeIcon?: DynamicValue<WebIcon>;
+    expandedIcon?: DynamicValue<WebIcon>;
+    collapsedIcon?: DynamicValue<WebIcon>;
+    iconSize: number;
+    iconColor: string;
+    iconSpacing: number;
+    showToolbar: boolean;
+    showSearch: boolean;
+    showExpandAll: boolean;
+    showCollapseAll: boolean;
+    searchPlaceholder: string;
+    onClick?: ListActionValue;
+    onDoubleClick?: ListActionValue;
+    onSelection?: ListActionValue;
+    onExpand?: ListActionValue;
+    onCollapse?: ListActionValue;
+    selectionMode: SelectionModeEnum;
+    allowDeselection: boolean;
+    selectedNodes: SelectionSingleValue | SelectionMultiValue;
+    selectedNodeId?: EditableValue<string>;
     hierarchyCaption?: DynamicValue<string>;
     columns: ColumnsType[];
 }
@@ -101,7 +190,47 @@ export interface AdvancedTreePreviewProps {
     expandedContent: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
     openNodeWhen: OpenNodeWhenEnum;
     startExpanded: boolean;
+    initialExpandDepth: number | null;
     animate: boolean;
+    showIcons: boolean;
+    iconPlacement: IconPlacementEnum;
+    parentNodeIcon:
+        | { type: "glyph"; iconClass: string }
+        | { type: "image"; imageUrl: string; iconUrl: string }
+        | { type: "icon"; iconClass: string }
+        | undefined;
+    leafNodeIcon:
+        | { type: "glyph"; iconClass: string }
+        | { type: "image"; imageUrl: string; iconUrl: string }
+        | { type: "icon"; iconClass: string }
+        | undefined;
+    expandedIcon:
+        | { type: "glyph"; iconClass: string }
+        | { type: "image"; imageUrl: string; iconUrl: string }
+        | { type: "icon"; iconClass: string }
+        | undefined;
+    collapsedIcon:
+        | { type: "glyph"; iconClass: string }
+        | { type: "image"; imageUrl: string; iconUrl: string }
+        | { type: "icon"; iconClass: string }
+        | undefined;
+    iconSize: number | null;
+    iconColor: string;
+    iconSpacing: number | null;
+    showToolbar: boolean;
+    showSearch: boolean;
+    showExpandAll: boolean;
+    showCollapseAll: boolean;
+    searchPlaceholder: string;
+    onClick: {} | null;
+    onDoubleClick: {} | null;
+    onSelection: {} | null;
+    onExpand: {} | null;
+    onCollapse: {} | null;
+    selectionMode: SelectionModeEnum;
+    allowDeselection: boolean;
+    selectedNodes: "Single" | "Multi";
+    selectedNodeId: string;
     hierarchyCaption: string;
     columns: ColumnsPreviewType[];
 }

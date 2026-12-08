@@ -54,7 +54,6 @@ export type FlatDatasourceError =
               | "MISSING_DATASOURCE"
               | "MISSING_PARENT_MAPPING"
               | "MISSING_PARENT_ASSOCIATION_MAPPING"
-              | "MISSING_LABEL_MAPPING"
               | "MISSING_NODE_ID_MAPPING";
       }
     | {

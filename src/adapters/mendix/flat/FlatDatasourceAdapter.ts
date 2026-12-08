@@ -90,7 +90,6 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
     const nodeIdReader =
         !isAssociationMode && input.strategy === "businessAttribute" ? input.nodeIdAttribute?.get : undefined;
     if (
-        labelAttribute === undefined ||
         (isAssociationMode ? parentAssociation === undefined : parentIdAttribute === undefined) ||
         (!isAssociationMode && input.strategy === "businessAttribute" && nodeIdReader === undefined)
     ) {
@@ -99,7 +98,7 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
 
     const parentIdReader = parentIdAttribute?.get;
     const parentReferenceReader = parentAssociation?.get;
-    const labelReader = labelAttribute.get;
+    const labelReader = labelAttribute?.get;
     const records: Array<FlatTreeRecord<never, ObjectItem>> = [];
     const diagnostics: FlatDatasourceAttributeIssue[] = [];
     const errors: FlatDatasourceError[] = [];
@@ -115,7 +114,10 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
             : parentIdReader === undefined
             ? ({ status: "unavailable" } as const)
             : readAttribute(parentIdReader, item);
-        const labelRead = readAttribute(labelReader, item);
+        const labelRead =
+            labelReader === undefined
+                ? ({ status: "available", value: "" } as const)
+                : readAttribute(labelReader, item);
         const reads: Array<{ field: FlatAttributeField; read: AttributeRead }> = [
             { field: "nodeId", read: nodeIdRead },
             { field: "parentId", read: parentIdRead },
@@ -244,9 +246,6 @@ function getConfigurationErrors(input: FlatDatasourceInput): FlatDatasourceError
         }
     } else if (input.parentIdAttribute === undefined) {
         errors.push({ kind: "configuration", code: "MISSING_PARENT_MAPPING" });
-    }
-    if (input.labelAttribute === undefined) {
-        errors.push({ kind: "configuration", code: "MISSING_LABEL_MAPPING" });
     }
     if (
         input.hierarchyMode !== "association" &&

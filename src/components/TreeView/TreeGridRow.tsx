@@ -1,4 +1,5 @@
-import { CSSProperties, ReactElement } from "react";
+import { CSSProperties, ReactElement, ReactNode } from "react";
+import { TreeIcon } from "./TreeIcon";
 import { TreeGridColumn, TreeNodeRowProps } from "./TreeView.types";
 
 type TreeGridIndentStyle = CSSProperties & { "--advanced-tree-indent-size": string };
@@ -21,9 +22,13 @@ export function TreeGridRow<TMetadata, TSource>({
     onRowClick,
     onRowDoubleClick,
     onToggle,
+    collapsing = false,
+    icons,
+    isParent,
     rowRef,
     selected = node.selected,
-    tabIndex
+    tabIndex,
+    searchQuery = ""
 }: TreeGridRowProps<TMetadata, TSource>): ReactElement {
     const indentSize =
         node.level > 0
@@ -33,13 +38,41 @@ export function TreeGridRow<TMetadata, TSource>({
 
     const hasLabelColumn = columns.some(column => column.id === "label");
     const hasExpandedContent = expandedContent !== undefined && expandedContent !== null && expandedContent !== false;
+    const nodeIcon = icons.showIcons ? (
+        <TreeIcon kind={isParent ? "folder" : "file"} icon={isParent ? icons.parentIcon : icons.leafIcon} />
+    ) : null;
+    const toggle =
+        !icons.showIcons || icons.placement === "none" ? null : node.expandable ? (
+            <button
+                type="button"
+                className="advanced-tree__toggle"
+                aria-label={`${node.expanded ? "Collapse" : "Expand"} ${node.label}`}
+                aria-expanded={node.expanded}
+                disabled={node.disabled && !node.expanded}
+                tabIndex={-1}
+                onClick={event => {
+                    event.stopPropagation();
+                    onToggle();
+                }}
+                onDoubleClick={event => event.stopPropagation()}
+            >
+                <TreeIcon
+                    kind={node.expanded ? "expanded" : "collapsed"}
+                    icon={node.expanded ? icons.expandedIcon : icons.collapsedIcon}
+                />
+            </button>
+        ) : (
+            <span className="advanced-tree__toggle-placeholder" aria-hidden="true" />
+        );
 
     return (
         <>
             <div
                 ref={rowRef}
                 data-tree-node-id={node.id}
-                className={`advanced-tree__row${node.disabled ? " advanced-tree__row--disabled" : ""}`}
+                className={`advanced-tree__row${node.disabled ? " advanced-tree__row--disabled" : ""}${
+                    collapsing ? " advanced-tree__row--collapsing" : ""
+                }`}
                 role="row"
                 aria-level={node.level + 1}
                 aria-expanded={node.expandable ? node.expanded : undefined}
@@ -58,57 +91,66 @@ export function TreeGridRow<TMetadata, TSource>({
                             <span key={level} className="advanced-tree__indent" />
                         ))}
                     </span>
-                    {node.expandable ? (
-                        <button
-                            type="button"
-                            className="advanced-tree__toggle"
-                            aria-label={`${node.expanded ? "Collapse" : "Expand"} ${node.label}`}
-                            aria-expanded={node.expanded}
-                            disabled={node.disabled && !node.expanded}
-                            tabIndex={-1}
-                            onClick={event => {
-                                event.stopPropagation();
-                                onToggle();
-                            }}
-                            onDoubleClick={event => event.stopPropagation()}
-                        />
-                    ) : (
-                        <span className="advanced-tree__toggle-placeholder" aria-hidden="true" />
-                    )}
+                    {icons.placement === "left" && toggle}
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
                         {node.level + 1}
                     </span>
-                    {!hasLabelColumn && (
-                        <span className="advanced-tree__custom-header" data-advanced-tree-node-header="true">
-                            {headerContent ?? node.label}
-                        </span>
-                    )}
+                    <span className="advanced-tree__node-content">
+                        {nodeIcon}
+                        {!hasLabelColumn && (
+                            <span className="advanced-tree__custom-header" data-advanced-tree-node-header="true">
+                                {headerContent ?? highlightText(node.label, searchQuery)}
+                            </span>
+                        )}
+                    </span>
+                    {icons.placement === "right" && toggle}
                     {node.loading && (
                         <span className="advanced-tree__loading" role="status" aria-label={`Loading ${node.label}`} />
                     )}
                 </div>
                 {columns.map((column, index) => {
                     const value = column.getValue(node);
+                    const displayValue = column.formatValue?.(node) ?? value;
                     const alignment = column.align ?? "start";
                     const isNodeHeader = column.id === "label";
                     const customCell = column.renderCell?.(node);
+                    const presentation = selected ? undefined : column.getCellPresentation?.(node);
+                    const cellStyle: CSSProperties | undefined = presentation
+                        ? {
+                              color: presentation.color,
+                              backgroundColor: presentation.backgroundColor,
+                              fontWeight: presentation.fontWeight
+                          }
+                        : undefined;
 
                     return (
                         <div
                             key={column.id}
                             className={`advanced-tree__cell advanced-tree__cell--${alignment}${
                                 isNodeHeader ? " advanced-tree__node-header-cell" : ""
-                            }`}
+                            }${presentation ? " advanced-tree__cell--conditional" : ""}`}
+                            style={cellStyle}
                             role="gridcell"
                             aria-colindex={index + 2}
-                            aria-label={column.renderCell === undefined ? `${column.title}: ${value}` : undefined}
-                            title={value === "" ? undefined : value}
+                            aria-label={
+                                column.renderCell === undefined ? `${column.title}: ${displayValue}` : undefined
+                            }
+                            title={displayValue === "" ? undefined : displayValue}
                             data-advanced-tree-node-header={isNodeHeader ? "true" : undefined}
                         >
                             {isNodeHeader && headerContent !== undefined ? (
                                 <div className="advanced-tree__custom-header">{headerContent}</div>
                             ) : column.renderCell === undefined ? (
-                                value
+                                <>
+                                    {presentation?.statusColor && (
+                                        <span
+                                            className="advanced-tree__status-indicator"
+                                            aria-hidden="true"
+                                            style={{ color: presentation.statusColor }}
+                                        />
+                                    )}
+                                    {highlightText(displayValue, searchQuery)}
+                                </>
                             ) : (
                                 customCell
                             )}
@@ -129,4 +171,31 @@ export function TreeGridRow<TMetadata, TSource>({
             )}
         </>
     );
+}
+
+function highlightText(value: string, query: string): ReactElement | string {
+    const normalizedQuery = query.trim();
+    if (normalizedQuery === "") {
+        return value;
+    }
+    const lowerValue = value.toLocaleLowerCase();
+    const lowerQuery = normalizedQuery.toLocaleLowerCase();
+    const parts: ReactNode[] = [];
+    let cursor = 0;
+    let match = lowerValue.indexOf(lowerQuery, cursor);
+    while (match >= 0) {
+        if (match > cursor) {
+            parts.push(value.slice(cursor, match));
+        }
+        parts.push(<mark key={`${match}-${parts.length}`}>{value.slice(match, match + normalizedQuery.length)}</mark>);
+        cursor = match + normalizedQuery.length;
+        match = lowerValue.indexOf(lowerQuery, cursor);
+    }
+    if (cursor === 0) {
+        return value;
+    }
+    if (cursor < value.length) {
+        parts.push(value.slice(cursor));
+    }
+    return <>{parts}</>;
 }

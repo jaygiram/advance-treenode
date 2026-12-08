@@ -85,6 +85,21 @@ function expectReady(result: FlatDatasourceResult): Extract<FlatDatasourceResult
 }
 
 describe("Mendix flat datasource adapter", () => {
+    it("builds a tree with an empty label when no Label attribute is mapped", () => {
+        const item = objectItem("without-label");
+        const result = expectReady(
+            adaptFlatDatasource({
+                dataSource: datasource([item]),
+                parentIdAttribute: attribute(values([item], () => "")),
+                hierarchyCoverage: "complete",
+                strategy: "objectGuid"
+            })
+        );
+
+        assert.equal(result.records[0].label, "");
+        assert.deepEqual(result.errors, []);
+    });
+
     it("maps GUID identities, roots, parent-child order, and preserves source objects", () => {
         const root = objectItem("guid-root");
         const second = objectItem("guid-second");

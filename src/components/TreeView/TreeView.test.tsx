@@ -97,6 +97,50 @@ function focus(element: HTMLElement): void {
 }
 
 describe("TreeView selection and events", () => {
+    it("filters to matches and their ancestors, highlights text, and restores rows when cleared", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "match", parentId: "root", label: "Needle child" },
+            { id: "other", parentId: "root", label: "Other branch" },
+            { id: "elsewhere", parentId: null, label: "Elsewhere" }
+        ]);
+        const tree = mountTree(engine, { layout: "grid", columns: [], animate: false });
+        const search = tree.container.querySelector('input[aria-label="Search tree nodes"]');
+        assert.ok(search instanceof dom.window.HTMLInputElement);
+        act(() => engine.setSearchQuery(" needle "));
+        assert.ok(tree.container.querySelector('[data-tree-node-id="root"]'));
+        assert.ok(tree.container.querySelector('[data-tree-node-id="match"]'));
+        assert.equal(tree.container.querySelector('[data-tree-node-id="other"]'), null);
+        assert.equal(tree.container.querySelector('[data-tree-node-id="elsewhere"]'), null);
+        assert.equal(tree.container.querySelector('[data-tree-node-id="match"] mark')?.textContent, "Needle");
+        click(tree.container.querySelector('button[aria-label="Clear search"]') as HTMLButtonElement);
+        assert.ok(tree.container.querySelector('[data-tree-node-id="elsewhere"]'));
+        unmountTree(tree);
+    });
+
+    it("searches and highlights the formatted value shown in a column", () => {
+        const engine = createEngine([{ id: "root", parentId: null, label: "Revenue" }]);
+        const tree = mountTree(engine, {
+            layout: "grid",
+            columns: [
+                {
+                    id: "amount",
+                    title: "Rate",
+                    width: 120,
+                    getValue: () => "0.125",
+                    formatValue: () => "12.5%"
+                }
+            ]
+        });
+        try {
+            act(() => engine.setSearchQuery("12.5%"));
+            assert.ok(tree.container.querySelector('[data-tree-node-id="root"]'));
+            assert.equal(tree.container.querySelector('[data-tree-node-id="root"] mark')?.textContent, "12.5%");
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
     it("keeps the first selected node in tree order without firing selection callbacks", () => {
         const engine = createEngine([
             { id: "root", parentId: null, label: "Root", expanded: true },
@@ -150,6 +194,53 @@ describe("TreeView selection and events", () => {
             assert.equal(engine.isSelected("two"), true);
             assert.equal(engine.isSelected("disabled"), false);
             assert.equal(selectionCalls, 2);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("supports accessible multiple selection and optional deselection", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root", expanded: true },
+            { id: "one", parentId: "root", label: "One" },
+            { id: "two", parentId: "root", label: "Two" }
+        ]);
+        let selectionCalls = 0;
+        const tree = mountTree(engine, {
+            layout: "grid",
+            selectionMode: "multiple",
+            allowDeselection: true,
+            onNodeSelect: () => selectionCalls++
+        });
+
+        try {
+            assert.equal(
+                tree.container.querySelector('[role="treegrid"]')?.getAttribute("aria-multiselectable"),
+                "true"
+            );
+            click(getRow(tree.container, "one"));
+            click(getRow(tree.container, "two"));
+            assert.equal(engine.isSelected("one"), true);
+            assert.equal(engine.isSelected("two"), true);
+            click(getRow(tree.container, "one"));
+            assert.equal(engine.isSelected("one"), false);
+            assert.equal(engine.isSelected("two"), true);
+            assert.equal(selectionCalls, 3);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("clears a single selection when deselection is enabled", () => {
+        const engine = createEngine([{ id: "one", parentId: null, label: "One" }]);
+        const tree = mountTree(engine, { layout: "grid", allowDeselection: true });
+
+        try {
+            click(getRow(tree.container, "one"));
+            assert.equal(engine.isSelected("one"), true);
+            click(getRow(tree.container, "one"));
+            assert.equal(engine.isSelected("one"), false);
+            assert.equal(getRow(tree.container, "one").getAttribute("aria-selected"), "false");
         } finally {
             unmountTree(tree);
         }
@@ -343,6 +434,154 @@ describe("TreeView keyboard navigation", () => {
 });
 
 describe("TreeView grid layout", () => {
+    it("renders parent and leaf icons and updates the configured expansion icon immediately", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "leaf", parentId: "root", label: "Leaf" }
+        ]);
+        const tree = mountTree(engine, {
+            layout: "grid",
+            parentNodeIcon: { type: "glyph", iconClass: "custom-folder-icon" },
+            leafNodeIcon: { type: "glyph", iconClass: "custom-file-icon" },
+            expandedIcon: { type: "glyph", iconClass: "custom-expanded-icon" },
+            collapsedIcon: { type: "glyph", iconClass: "custom-collapsed-icon" },
+            iconSize: 20,
+            iconSpacing: 10,
+            iconColor: "rebeccapurple"
+        });
+
+        try {
+            const rootRow = getRow(tree.container, "root");
+            const toggle = getToggle(tree.container, "root");
+            const gridRoot = tree.container.querySelector(".advanced-tree__grid");
+            const hierarchyCell = rootRow.querySelector(".advanced-tree__hierarchy-cell");
+            const nodeContent = hierarchyCell?.querySelector(".advanced-tree__node-content");
+            assert.ok(gridRoot instanceof dom.window.HTMLElement);
+            assert.ok(hierarchyCell instanceof dom.window.HTMLElement);
+            assert.ok(nodeContent instanceof dom.window.HTMLElement);
+            assert.ok(
+                Array.from(hierarchyCell.children).indexOf(toggle) <
+                    Array.from(hierarchyCell.children).indexOf(nodeContent)
+            );
+            assert.ok(rootRow.querySelector('[data-tree-icon="folder"].custom-folder-icon'));
+            assert.ok(toggle.querySelector('[data-tree-icon="collapsed"].custom-collapsed-icon'));
+            assert.equal(toggle.getAttribute("aria-label"), "Expand Root");
+            assert.equal(rootRow.querySelector('[role="gridcell"]')?.getAttribute("aria-colindex"), "1");
+            assert.equal(tree.container.querySelector('[data-tree-node-id="leaf"]'), null);
+            assert.equal(gridRoot.style.getPropertyValue("--advanced-tree-node-icon-size"), "20px");
+            assert.equal(gridRoot.style.getPropertyValue("--advanced-tree-icon-spacing"), "10px");
+            assert.equal(gridRoot.style.getPropertyValue("--advanced-tree-icon-color"), "rebeccapurple");
+
+            click(toggle);
+            assert.ok(
+                getToggle(tree.container, "root").querySelector('[data-tree-icon="expanded"].custom-expanded-icon')
+            );
+            const leafRow = getRow(tree.container, "leaf");
+            assert.ok(leafRow.querySelector('[data-tree-icon="file"].custom-file-icon'));
+            assert.equal(leafRow.querySelector(".advanced-tree__toggle"), null);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("supports right and none placement without changing the hierarchy column", () => {
+        const rightEngine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "leaf", parentId: "root", label: "Leaf" }
+        ]);
+        const rightTree = mountTree(rightEngine, { layout: "grid", iconPlacement: "right" });
+
+        try {
+            const hierarchyCell = getRow(rightTree.container, "root").querySelector(".advanced-tree__hierarchy-cell");
+            const toggle = getToggle(rightTree.container, "root");
+            const nodeContent = hierarchyCell?.querySelector(".advanced-tree__node-content");
+            assert.ok(hierarchyCell instanceof dom.window.HTMLElement);
+            assert.ok(nodeContent instanceof dom.window.HTMLElement);
+            const hierarchyChildren = Array.from(hierarchyCell.children);
+            assert.ok(hierarchyChildren.indexOf(toggle) > hierarchyChildren.indexOf(nodeContent));
+            assert.ok(toggle.querySelector(".advanced-tree__icon--collapsed:not(.advanced-tree__icon--custom)"));
+            assert.match(
+                rightTree.container.querySelector(".advanced-tree__content")?.getAttribute("style") ?? "",
+                /--advanced-tree-grid-columns/
+            );
+        } finally {
+            unmountTree(rightTree);
+        }
+
+        const noneEngine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "leaf", parentId: "root", label: "Leaf" }
+        ]);
+        const noneTree = mountTree(noneEngine, {
+            layout: "grid",
+            iconPlacement: "none",
+            openNodeWhen: "icon"
+        });
+
+        try {
+            assert.equal(noneTree.container.querySelector(".advanced-tree__toggle"), null);
+            assert.ok(getRow(noneTree.container, "root").querySelector('[data-tree-icon="folder"]'));
+            const hierarchyCell = getRow(noneTree.container, "root").querySelector(".advanced-tree__hierarchy-cell");
+            assert.ok(hierarchyCell instanceof dom.window.HTMLElement);
+            click(hierarchyCell);
+            assert.equal(noneEngine.isExpanded("root"), true);
+            assert.ok(getRow(noneTree.container, "leaf"));
+        } finally {
+            unmountTree(noneTree);
+        }
+    });
+
+    it("hides all icons when disabled and keeps keyboard expansion available", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "leaf", parentId: "root", label: "Leaf" }
+        ]);
+        const tree = mountTree(engine, { layout: "grid", showIcons: false, openNodeWhen: "icon" });
+
+        try {
+            assert.equal(tree.container.querySelector(".advanced-tree__icon"), null);
+            assert.equal(tree.container.querySelector(".advanced-tree__toggle"), null);
+            press(getRow(tree.container, "root"), "Enter");
+            assert.equal(engine.isExpanded("root"), true);
+            assert.ok(getRow(tree.container, "leaf"));
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("animates descendant removal and cleans up animated collapse-all state", async () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root" },
+            { id: "child", parentId: "root", label: "Child" }
+        ]);
+        act(() => engine.expandAll());
+        const tree = mountTree(engine, { layout: "grid", animate: true });
+
+        try {
+            click(getToggle(tree.container, "root"));
+            assert.ok(getRow(tree.container, "child").classList.contains("advanced-tree__row--collapsing"));
+            assert.equal(engine.isExpanded("root"), true);
+
+            await act(async () => new Promise(resolve => setTimeout(resolve, 180)));
+            assert.equal(tree.container.querySelector('[data-tree-node-id="child"]'), null);
+            assert.equal(engine.isExpanded("root"), false);
+
+            act(() => engine.expandAll());
+            const collapseAllButton = Array.from(tree.container.querySelectorAll("button")).find(
+                button => button.textContent === "Collapse all"
+            );
+            assert.ok(collapseAllButton instanceof dom.window.HTMLButtonElement);
+            click(collapseAllButton);
+            assert.ok(getRow(tree.container, "child").classList.contains("advanced-tree__row--collapsing"));
+
+            await act(async () => new Promise(resolve => setTimeout(resolve, 180)));
+            assert.equal(tree.container.querySelector('[data-tree-node-id="child"]'), null);
+            assert.equal(engine.getState().expandedNodeIds.size, 0);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
     it("renders per-node header and expanded widgets without toggling when a widget button is clicked", () => {
         const engine = new TreeEngine(buildTreeFromFlatRecords([{ id: "root", parentId: null, label: "Root" }]), {
             allowLeafExpansion: true
@@ -439,7 +678,7 @@ describe("TreeView grid layout", () => {
             assert.ok(content instanceof dom.window.HTMLElement);
             assert.equal(
                 content.style.getPropertyValue("--advanced-tree-grid-columns"),
-                "minmax(260px, 320px) minmax(96px, 160px) minmax(96px, 160px) minmax(96px, 320px)"
+                "minmax(260px, 320px) 160px 160px 320px"
             );
 
             const headers = grid.querySelectorAll('[role="columnheader"]');
@@ -514,6 +753,36 @@ describe("TreeView configurable grid columns", () => {
         }
     });
 
+    it("does not let conditional cell colors override selected row styling", () => {
+        const engine = createEngine([
+            { id: "root", parentId: null, label: "Root", expanded: true },
+            { id: "child", parentId: "root", label: "Child" }
+        ]);
+        engine.selectNode("root");
+        const tree = mountTree(engine, {
+            layout: "grid",
+            columns: [
+                {
+                    id: "status",
+                    title: "Status",
+                    width: 120,
+                    getValue: () => "Active",
+                    getCellPresentation: () => ({ color: "red", backgroundColor: "pink" })
+                }
+            ]
+        });
+        try {
+            const selectedCell = getRow(tree.container, "root").querySelector('[aria-colindex="2"]') as HTMLElement;
+            const normalCell = getRow(tree.container, "child").querySelector('[aria-colindex="2"]') as HTMLElement;
+            assert.equal(selectedCell.classList.contains("advanced-tree__cell--conditional"), false);
+            assert.equal(selectedCell.style.backgroundColor, "");
+            assert.equal(normalCell.classList.contains("advanced-tree__cell--conditional"), true);
+            assert.equal(normalCell.style.backgroundColor, "pink");
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
     it("keeps plain text cells labelled and titled", () => {
         const columns = [
             { id: "column-0", title: "Part", width: 120, getValue: (node: { id: string }) => `P-${node.id}` }
@@ -542,7 +811,7 @@ describe("TreeView configurable grid columns", () => {
             assert.ok(content instanceof dom.window.HTMLElement);
             assert.equal(
                 content.style.getPropertyValue("--advanced-tree-grid-columns"),
-                "minmax(260px, 320px) minmax(120px, 1fr) minmax(90px, 90px)"
+                "minmax(260px, 320px) minmax(120px, 1fr) 90px"
             );
         } finally {
             unmountTree(tree);

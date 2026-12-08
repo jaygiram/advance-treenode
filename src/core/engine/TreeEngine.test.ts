@@ -75,6 +75,8 @@ describe("TreeEngine expansion", () => {
 
         assert.equal(defaultEngine.isExpandable("plain-leaf"), false);
         assert.equal(contentEngine.isExpandable("content-leaf"), true);
+        assert.equal(defaultEngine.hasChildren("plain-leaf"), false);
+        assert.equal(contentEngine.hasChildren("content-leaf"), false);
 
         contentEngine.expandNode("content-leaf");
         assert.equal(contentEngine.isExpanded("content-leaf"), true);
@@ -86,6 +88,8 @@ describe("TreeEngine expansion", () => {
 
     it("expands and collapses only the requested node while retaining descendant state", () => {
         const engine = new TreeEngine(createHierarchy());
+        assert.equal(engine.hasChildren("root"), true);
+        assert.equal(engine.hasChildren("leaf"), false);
         engine.expandNode("root");
         engine.expandNode("child");
 
@@ -108,6 +112,24 @@ describe("TreeEngine expansion", () => {
 
         engine.collapseAll();
         assert.equal(engine.isExpanded("root"), false);
+        assert.equal(engine.isExpanded("child"), false);
+    });
+
+    it("expands only nodes above the configured depth", () => {
+        const engine = new TreeEngine(createHierarchy());
+
+        engine.expandToDepth(1);
+        assert.equal(engine.isExpanded("root"), true);
+        assert.equal(engine.isExpanded("other-root"), false);
+        assert.equal(engine.isExpanded("child"), false);
+
+        engine.expandToDepth(2);
+        assert.equal(engine.isExpanded("child"), true);
+        assert.equal(engine.isExpanded("leaf"), false);
+
+        engine.expandAll();
+        engine.expandToDepth(1);
+        assert.equal(engine.isExpanded("root"), true);
         assert.equal(engine.isExpanded("child"), false);
     });
 

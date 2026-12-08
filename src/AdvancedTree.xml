@@ -12,7 +12,7 @@
                 <caption>Data source</caption>
                 <description>List of records for the tree. Load the complete hierarchy (no paging limit).</description>
             </property>
-            <property key="labelAttribute" type="attribute" dataSource="dataSource" required="true">
+            <property key="labelAttribute" type="attribute" dataSource="dataSource" required="false">
                 <caption>Label</caption>
                 <description>String attribute displayed in the tree (hierarchy) column.</description>
                 <attributeTypes>
@@ -98,11 +98,133 @@
             </property>
             <property key="startExpanded" type="boolean" defaultValue="false">
                 <caption>Start expanded</caption>
-                <description>Configure whether nodes should initially be expanded. Runtime behavior is unchanged until this setting is integrated.</description>
+                <description>Expand the root level when the tree first loads. The initial expansion depth can be configured below.</description>
+            </property>
+            <property key="initialExpandDepth" type="integer" defaultValue="0">
+                <caption>Initial expansion depth</caption>
+                <description>Number of tree levels to expand when the tree first loads. Zero keeps all nodes collapsed. Start expanded opens at least the root level.</description>
             </property>
             <property key="animate" type="boolean" defaultValue="false">
                 <caption>Animate</caption>
-                <description>Configure whether node expansion should be animated. Runtime behavior is unchanged until this setting is integrated.</description>
+                <description>Animate rows as they appear when expanding nodes.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Icons">
+            <property key="showIcons" type="boolean" defaultValue="true">
+                <caption>Show icons</caption>
+                <description>Show node type and expand/collapse icons.</description>
+            </property>
+            <property key="iconPlacement" type="enumeration" defaultValue="left">
+                <caption>Icon placement</caption>
+                <description>Place the expand/collapse indicator before or after the node label, or hide that indicator.</description>
+                <enumerationValues>
+                    <enumerationValue key="left">Left</enumerationValue>
+                    <enumerationValue key="right">Right</enumerationValue>
+                    <enumerationValue key="none">None</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="parentNodeIcon" type="icon" required="false">
+                <caption>Parent node icon</caption>
+                <description>Optional icon for nodes with child nodes. Defaults to a folder icon.</description>
+            </property>
+            <property key="leafNodeIcon" type="icon" required="false">
+                <caption>Leaf node icon</caption>
+                <description>Optional icon for nodes without child nodes. Defaults to a file icon.</description>
+            </property>
+            <property key="expandedIcon" type="icon" required="false">
+                <caption>Expanded icon</caption>
+                <description>Optional icon shown on expanded nodes. Defaults to a downward chevron.</description>
+            </property>
+            <property key="collapsedIcon" type="icon" required="false">
+                <caption>Collapsed icon</caption>
+                <description>Optional icon shown on collapsed nodes. Defaults to a rightward chevron.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Icon Appearance">
+            <property key="iconSize" type="integer" defaultValue="16">
+                <caption>Size (px)</caption>
+                <description>Size of node and expand/collapse icons. Values are limited to 8–48 px.</description>
+            </property>
+            <property key="iconColor" type="string" required="false">
+                <caption>Color</caption>
+                <description>Optional CSS color for icons, such as #52606d or currentColor. Image icons retain their source colors.</description>
+            </property>
+            <property key="iconSpacing" type="integer" defaultValue="6">
+                <caption>Spacing (px)</caption>
+                <description>Space between the node type icon and its label. Values are limited to 0–24 px.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Toolbar">
+            <property key="showToolbar" type="boolean" defaultValue="true">
+                <caption>Show toolbar</caption>
+                <description>Show the search and tree action controls.</description>
+            </property>
+            <property key="showSearch" type="boolean" defaultValue="true">
+                <caption>Show search</caption>
+                <description>Show a search field for node labels and configured text columns.</description>
+            </property>
+            <property key="showExpandAll" type="boolean" defaultValue="true">
+                <caption>Show Expand All</caption>
+                <description>Show the Expand All action.</description>
+            </property>
+            <property key="showCollapseAll" type="boolean" defaultValue="true">
+                <caption>Show Collapse All</caption>
+                <description>Show the Collapse All action.</description>
+            </property>
+            <property key="searchPlaceholder" type="string" defaultValue="Search nodes..." required="false">
+                <caption>Search placeholder</caption>
+                <description>Placeholder shown in the search field.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Events &amp; Actions">
+            <property key="onClick" type="action" dataSource="dataSource" required="false">
+                <caption>On click</caption>
+                <description>Run this action with the clicked node as its data source context.</description>
+            </property>
+            <property key="onDoubleClick" type="action" dataSource="dataSource" required="false">
+                <caption>On double-click</caption>
+                <description>Run this action with the double-clicked node as its data source context.</description>
+            </property>
+            <property key="onSelection" type="action" dataSource="dataSource" required="false">
+                <caption>On selection</caption>
+                <description>Run this action when the selected node set changes, using the changed node as context.</description>
+            </property>
+            <property key="onExpand" type="action" dataSource="dataSource" required="false">
+                <caption>On expand</caption>
+                <description>Run this action when a node is expanded, using that node as context.</description>
+            </property>
+            <property key="onCollapse" type="action" dataSource="dataSource" required="false">
+                <caption>On collapse</caption>
+                <description>Run this action when a node is collapsed, using that node as context.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Selection">
+            <property key="selectionMode" type="enumeration" defaultValue="single">
+                <caption>Selection mode</caption>
+                <description>Choose whether one or multiple tree nodes can be selected at a time.</description>
+                <enumerationValues>
+                    <enumerationValue key="single">Single</enumerationValue>
+                    <enumerationValue key="multiple">Multiple</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="allowDeselection" type="boolean" defaultValue="false">
+                <caption>Allow deselection</caption>
+                <description>Allow clicking or pressing Enter/Space on a selected node to deselect it.</description>
+            </property>
+            <property key="selectedNodes" type="selection" dataSource="dataSource" required="false">
+                <caption>Selected node objects</caption>
+                <description>Optional Mendix selection binding for selected datasource objects. Configure its cardinality to match Selection mode.</description>
+                <selectionTypes>
+                    <selectionType name="Single" />
+                    <selectionType name="Multi" />
+                </selectionTypes>
+            </property>
+            <property key="selectedNodeId" type="attribute" required="false">
+                <caption>Selected node ID output</caption>
+                <description>Optional string attribute that receives the selected node ID, or is cleared when selection becomes empty.</description>
+                <attributeTypes>
+                    <attributeType name="String" />
+                </attributeTypes>
             </property>
         </propertyGroup>
         <propertyGroup caption="Columns">
@@ -175,6 +297,114 @@
                                 <enumerationValue key="center">Center</enumerationValue>
                                 <enumerationValue key="right">Right</enumerationValue>
                             </enumerationValues>
+                        </property>
+                    </propertyGroup>
+                    <propertyGroup caption="Number Formatting">
+                        <property key="formatType" type="enumeration" defaultValue="none">
+                            <caption>Format type</caption>
+                            <description>Format supported numeric attributes as an integer, decimal, percentage or currency. None preserves Mendix formatting.</description>
+                            <enumerationValues>
+                                <enumerationValue key="none">None</enumerationValue>
+                                <enumerationValue key="integer">Integer</enumerationValue>
+                                <enumerationValue key="decimal">Decimal</enumerationValue>
+                                <enumerationValue key="percentage">Percentage</enumerationValue>
+                                <enumerationValue key="currency">Currency</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                        <property key="locale" type="string" required="false">
+                            <caption>Locale</caption>
+                            <description>Optional BCP 47 locale such as en-US or de-DE. Empty uses the browser locale.</description>
+                        </property>
+                        <property key="minimumFractionDigits" type="integer" defaultValue="0">
+                            <caption>Minimum fraction digits</caption>
+                            <description>Minimum decimal places to display (0–20).</description>
+                        </property>
+                        <property key="maximumFractionDigits" type="integer" defaultValue="2">
+                            <caption>Maximum fraction digits</caption>
+                            <description>Maximum decimal places to display (0–20).</description>
+                        </property>
+                        <property key="currencyCode" type="string" defaultValue="USD" required="false">
+                            <caption>Currency code</caption>
+                            <description>ISO 4217 currency code used when Format type is Currency.</description>
+                        </property>
+                        <property key="useGrouping" type="boolean" defaultValue="true">
+                            <caption>Use thousand separators</caption>
+                            <description>Group digits according to the selected locale.</description>
+                        </property>
+                    </propertyGroup>
+                    <propertyGroup caption="Conditional Styling">
+                        <property key="conditionalStyling" type="boolean" defaultValue="false">
+                            <caption>Enable conditional styling</caption>
+                            <description>Apply a style to this cell when its value matches the configured condition.</description>
+                        </property>
+                        <property key="conditionOperator" type="enumeration" defaultValue="greaterThan">
+                            <caption>Condition</caption>
+                            <description>Compare numeric values or test whether the cell is empty.</description>
+                            <enumerationValues>
+                                <enumerationValue key="greaterThan">Greater than</enumerationValue>
+                                <enumerationValue key="lessThan">Less than</enumerationValue>
+                                <enumerationValue key="equal">Equal to</enumerationValue>
+                                <enumerationValue key="notEqual">Not equal to</enumerationValue>
+                                <enumerationValue key="greaterThanOrEqual">Greater than or equal to</enumerationValue>
+                                <enumerationValue key="lessThanOrEqual">Less than or equal to</enumerationValue>
+                                <enumerationValue key="positive">Positive</enumerationValue>
+                                <enumerationValue key="negative">Negative</enumerationValue>
+                                <enumerationValue key="zero">Zero</enumerationValue>
+                                <enumerationValue key="empty">Empty or null</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                        <property key="comparisonValue" type="string" defaultValue="0" required="false">
+                            <caption>Comparison value</caption>
+                            <description>Numeric value used by comparison conditions.</description>
+                        </property>
+                        <property key="conditionalTextColor" type="string" required="false">
+                            <caption>Text color</caption>
+                            <description>Optional CSS color applied when the condition matches.</description>
+                        </property>
+                        <property key="conditionalBackgroundColor" type="string" required="false">
+                            <caption>Background color</caption>
+                            <description>Optional CSS color applied when the condition matches.</description>
+                        </property>
+                        <property key="conditionalFontWeight" type="enumeration" defaultValue="normal">
+                            <caption>Font weight</caption>
+                            <description>Font weight applied when the condition matches.</description>
+                            <enumerationValues>
+                                <enumerationValue key="normal">Normal</enumerationValue>
+                                <enumerationValue key="medium">Medium</enumerationValue>
+                                <enumerationValue key="bold">Bold</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                        <property key="showStatusIndicator" type="boolean" defaultValue="false">
+                            <caption>Show status indicator</caption>
+                            <description>Show a small accessible-hidden color indicator for a matching condition or variance.</description>
+                        </property>
+                        <property key="varianceStyling" type="boolean" defaultValue="false">
+                            <caption>Enable variance styling</caption>
+                            <description>Apply separately configured positive, negative or neutral styling by numeric sign.</description>
+                        </property>
+                        <property key="positiveTextColor" type="string" required="false">
+                            <caption>Positive text color</caption>
+                            <description>Text color for positive values.</description>
+                        </property>
+                        <property key="positiveBackgroundColor" type="string" required="false">
+                            <caption>Positive background color</caption>
+                            <description>Background color for positive values.</description>
+                        </property>
+                        <property key="negativeTextColor" type="string" required="false">
+                            <caption>Negative text color</caption>
+                            <description>Text color for negative values.</description>
+                        </property>
+                        <property key="negativeBackgroundColor" type="string" required="false">
+                            <caption>Negative background color</caption>
+                            <description>Background color for negative values.</description>
+                        </property>
+                        <property key="zeroTextColor" type="string" required="false">
+                            <caption>Neutral text color</caption>
+                            <description>Text color for zero values.</description>
+                        </property>
+                        <property key="zeroBackgroundColor" type="string" required="false">
+                            <caption>Neutral background color</caption>
+                            <description>Background color for zero values.</description>
                         </property>
                     </propertyGroup>
                 </properties>
