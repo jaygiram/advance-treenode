@@ -1,0 +1,249 @@
+From c149e7f8a9ade92657ad84ee0bad3816d0b6316c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 06:24:14 +0000
+Subject: [PATCH] Fix: data crammed to the left; make the Columns property
+ visible in the Studio Pro preview
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Pulled the latest code (up to "first stable milestone") and analysed
+the rendered DOM and screenshots that were shared.
+
+Root cause of the clutter
+--------------------------
+The grid's hierarchy/header column was hard-capped at
+`minmax(260px, 320px)` no matter what. When no extra columns are
+configured (the "Custom node header" drop zone is being used on its
+own, as in the shared screenshots, with a whole BOM table dropped
+into that one slot), that single column was the *only* grid track:
+the row's content was squeezed into at most 320px, and the rest of
+the row's width was simply unused space to its right. That is exactly
+the "cluttered towards left side" look in the screenshots.
+
+Separately, `.advanced-tree__node-content` (the span holding the icon
+and the custom header) had no flex rules of its own, so it would not
+have stretched to fill a wider cell even after the column itself grew.
+
+Fix
+---
+- TreeView.tsx: the hierarchy column is now `minmax(260px, 1fr)`
+  (fills the row) when there are no extra columns configured, and
+  keeps its previous capped width once there is at least one real
+  column (unchanged behaviour there, covered by the existing tests).
+- TreeGrid.css: added the `.advanced-tree__content--single-column`
+  modifier (width: 100% instead of shrink-to-fit) and flex rules for
+  `.advanced-tree__node-content`, so the custom header's content
+  actually stretches into the wider cell instead of leaving blank
+  space inside it too.
+- 1 new TreeView test covering both the single-column and the
+  multi-column case (104 total, all passing).
+
+On "the column way does not appear"
+------------------------------------
+Read through the whole Columns rendering path (AdvancedTree.tsx's
+toGridColumns, TreeGridRow.tsx, TreeView.tsx) and it is wired
+correctly; a configured column will render as its own grid cell.
+What is NOT there: the Studio Pro design-time preview
+(AdvancedTree.editorConfig.ts getPreview) never showed anything for
+the Columns property at all, so there was no way to tell from the
+properties pane whether columns were actually configured versus just
+not noticed yet. Added a preview block that lists each configured
+column's caption and what it shows (attribute name, dynamic text, or
+custom content), and says plainly when none are configured. This
+should make it obvious going forward whether the Columns property
+has entries or not.
+
+Recommendation (not a code change): the screenshots show a full
+14-column BOM table dropped into the single "Custom node header"
+slot, which is how the *default* Tree Node widget has to be used
+(it only has one header slot). This widget's own Columns property is
+built for exactly this case instead — one entry per BOM field, each
+its own aligned, width- and alignment-configurable cell, with number
+formatting and conditional styling already available per column. That
+is the path to a real column-based layout matching a data grid,
+rather than one wide cell holding a hand-built table.
+---
+ src/AdvancedTree.editorConfig.ts          | 45 +++++++++++++++++++++++
+ src/components/TreeView/TreeGrid.css      | 16 ++++++++
+ src/components/TreeView/TreeView.test.tsx | 28 ++++++++++++++
+ src/components/TreeView/TreeView.tsx      | 14 ++++++-
+ 4 files changed, 101 insertions(+), 2 deletions(-)
+
+diff --git a/src/AdvancedTree.editorConfig.ts b/src/AdvancedTree.editorConfig.ts
+index 67f43ef..260838c 100644
+--- a/src/AdvancedTree.editorConfig.ts
++++ b/src/AdvancedTree.editorConfig.ts
+@@ -332,6 +332,38 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
+                   fontSize: 12
+               };
+ 
++    // The Columns property has no drop zone of its own (each column's content is picked from a list, not
++    // dropped onto the canvas), so without this it is invisible in the Studio Pro preview: it would look
++    // identical whether 14 columns were configured or none at all. Showing their captions here lets the
++    // modeler confirm at design time that columns are actually configured, instead of only finding out by
++    // running the page.
++    const columnsPreview: PreviewProps =
++        values.columns.length === 0
++            ? {
++                  type: "Text",
++                  content: "No columns configured — only the tree column will be shown.",
++                  fontSize: 12,
++                  italic: true
++              }
++            : {
++                  type: "RowLayout",
++                  columnSize: "grow",
++                  children: values.columns.map((column, index) => ({
++                      type: "Container",
++                      borders: true,
++                      padding: 4,
++                      children: [
++                          {
++                              type: "Text",
++                              content: column.header.trim() === "" ? `Column ${index + 1}` : column.header,
++                              bold: true,
++                              fontSize: 11
++                          },
++                          { type: "Text", content: describeColumnContent(column), fontSize: 11 }
++                      ]
++                  }))
++              };
++
+     return {
+         type: "Datasource",
+         property: values.dataSource,
+@@ -342,6 +374,8 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
+             children: [
+                 { type: "Text", content: "Custom node header", bold: true },
+                 headerPreview,
++                { type: "Text", content: "Columns", bold: true },
++                columnsPreview,
+                 { type: "Text", content: "Expanded node content", bold: true },
+                 {
+                     type: "DropZone",
+@@ -354,6 +388,17 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
+     };
+ }
+ 
++function describeColumnContent(column: AdvancedTreePreviewProps["columns"][number]): string {
++    switch (column.showContentAs) {
++        case "dynamicText":
++            return column.dynamicText.trim() === "" ? "Dynamic text (not set)" : "Dynamic text";
++        case "customContent":
++            return column.content.widgetCount === 0 ? "Custom content (empty)" : "Custom content";
++        default:
++            return column.attribute.trim() === "" ? "Attribute (not set)" : column.attribute;
++    }
++}
++
+ // export function getCustomCaption(values: AdvancedTreePreviewProps, platform: Platform): string {
+ //     return "AdvancedTree";
+ // }
+diff --git a/src/components/TreeView/TreeGrid.css b/src/components/TreeView/TreeGrid.css
+index 84e3e2a..317fe89 100644
+--- a/src/components/TreeView/TreeGrid.css
++++ b/src/components/TreeView/TreeGrid.css
+@@ -28,6 +28,14 @@
+     min-width: 100%;
+ }
+ 
++/* With no extra columns configured, the hierarchy/header cell carries the whole row (for example a
++   custom node header). Force the row to the viewport's width instead of shrink-wrapping to the header
++   content's own natural size, so that content stretches across the row instead of being squeezed into a
++   narrow column with blank space left over to its right. */
++.advanced-tree__content--single-column {
++    width: 100%;
++}
++
+ .advanced-tree__header-group {
+     position: sticky;
+     z-index: 5;
+@@ -131,6 +139,14 @@
+     white-space: normal;
+ }
+ 
++.advanced-tree__node-content {
++    display: flex;
++    flex: 1 1 auto;
++    align-items: center;
++    gap: var(--advanced-tree-column-gap);
++    min-width: 0;
++}
++
+ .advanced-tree__custom-header > * {
+     max-width: 100%;
+     min-width: 0;
+diff --git a/src/components/TreeView/TreeView.test.tsx b/src/components/TreeView/TreeView.test.tsx
+index 99bb1e2..f985bb0 100644
+--- a/src/components/TreeView/TreeView.test.tsx
++++ b/src/components/TreeView/TreeView.test.tsx
+@@ -1007,4 +1007,32 @@ describe("TreeView configurable grid columns", () => {
+             unmountTree(tree);
+         }
+     });
++
++    it("lets the hierarchy column fill the row when there are no extra columns, instead of capping it", () => {
++        const withoutColumns = mountTree(createEngine(records), { layout: "grid" });
++        const withColumns = mountTree(createEngine(records), {
++            layout: "grid",
++            columns: [{ id: "a", title: "A", width: 120, getValue: () => "" }]
++        });
++
++        try {
++            const soloContent = withoutColumns.container.querySelector(".advanced-tree__content");
++            assert.ok(soloContent instanceof dom.window.HTMLElement);
++            assert.equal(soloContent.style.getPropertyValue("--advanced-tree-grid-columns"), "minmax(260px, 1fr)");
++            assert.ok(soloContent.classList.contains("advanced-tree__content--single-column"));
++
++            // Once there is at least one real column, the hierarchy column goes back to its normal capped
++            // width, same as before this change, and the extra column takes the rest of the row.
++            const multiContent = withColumns.container.querySelector(".advanced-tree__content");
++            assert.ok(multiContent instanceof dom.window.HTMLElement);
++            assert.equal(
++                multiContent.style.getPropertyValue("--advanced-tree-grid-columns"),
++                "minmax(260px, 320px) 120px"
++            );
++            assert.equal(multiContent.classList.contains("advanced-tree__content--single-column"), false);
++        } finally {
++            unmountTree(withoutColumns);
++            unmountTree(withColumns);
++        }
++    });
+ });
+diff --git a/src/components/TreeView/TreeView.tsx b/src/components/TreeView/TreeView.tsx
+index 1138257..b0f32d8 100644
+--- a/src/components/TreeView/TreeView.tsx
++++ b/src/components/TreeView/TreeView.tsx
+@@ -242,8 +242,13 @@ export function TreeView<TMetadata, TSource>({
+             pendingFocusedNodeId.current = null;
+         }
+     }, [renderedNodes]);
++    // With no extra columns configured, the hierarchy/header cell is the only content in the row, so it
++    // should fill the row's width. Otherwise it keeps its normal, capped width and the extra columns (or an
++    // "Auto fill" one among them) take up the rest. Without this, a wide custom node header (for example a
++    // table of several fields dropped into it) gets squeezed into a narrow fixed column and the rest of the
++    // row is left blank, which is what caused the data to look cramped against the left edge.
+     const gridTemplateColumns = [
+-        "minmax(260px, 320px)",
++        gridColumns.length === 0 ? "minmax(260px, 1fr)" : "minmax(260px, 320px)",
+         ...gridColumns.map(column => {
+             const width = Math.max(1, column.width);
+             return column.flexible === true ? `minmax(${width}px, 1fr)` : `${width}px`;
+@@ -301,7 +306,12 @@ export function TreeView<TMetadata, TSource>({
+                 aria-rowcount={visibleNodes.length + 1}
+                 onScroll={handleViewportScroll}
+             >
+-                <div className="advanced-tree__content" style={gridStyle}>
++                <div
++                    className={`advanced-tree__content${
++                        gridColumns.length === 0 ? " advanced-tree__content--single-column" : ""
++                    }`}
++                    style={gridStyle}
++                >
+                     <div className="advanced-tree__header-group" role="rowgroup">
+                         <div className="advanced-tree__header-row" role="row" aria-rowindex={1}>
+                             <div
+-- 
+2.43.0
+

@@ -245,6 +245,7 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
         ...(props.iconColor?.trim() ? { "--advanced-tree-icon-color": props.iconColor } : {})
     };
     const hierarchyCaption = props.hierarchyCaption?.trim() || DEFAULT_HIERARCHY_CAPTION;
+    const hierarchyWrapping = props.hierarchyTextWrapping === "noWrap" ? "noWrap" : "wrap";
     const hierarchyMode = props.hierarchyMode === "association" ? "Parent association" : "Parent ID attribute";
 
     return (
@@ -324,14 +325,19 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
                                     <span className="advanced-tree__level" aria-hidden="true">
                                         {node.level}
                                     </span>
-                                    <span className="advanced-tree__node-content">
+                                    <span
+                                        className={`advanced-tree__node-content advanced-tree__node-content--${hierarchyWrapping}`}
+                                    >
                                         {showIcons && (
                                             <PreviewIcon
                                                 kind={node.isParent ? "folder" : "file"}
                                                 icon={node.isParent ? props.parentNodeIcon : props.leafNodeIcon}
                                             />
                                         )}
-                                        <span className="advanced-tree__custom-header" title={node.label}>
+                                        <span
+                                            className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}
+                                            title={node.label}
+                                        >
                                             {props.headerType === "custom" ? "Configured node header" : node.label}
                                         </span>
                                     </span>
@@ -364,7 +370,9 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
                                             key={`${columnIndex}-${node.id}`}
                                             className={`advanced-tree__cell advanced-tree__cell--${getAlignmentClass(
                                                 column.alignment
-                                            )}${presentation ? " advanced-tree__cell--conditional" : ""}`}
+                                            )} advanced-tree__text--${
+                                                column.textWrapping === "noWrap" ? "noWrap" : "wrap"
+                                            }${presentation ? " advanced-tree__cell--conditional" : ""}`}
                                             style={cellStyle}
                                             role="gridcell"
                                             aria-colindex={columnIndex + 2}

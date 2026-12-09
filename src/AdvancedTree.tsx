@@ -219,6 +219,7 @@ function ConfiguredFlatDatasourceTree({
                     engine={acceptedSnapshot.engine}
                     layout="grid"
                     hierarchyColumnTitle={props.hierarchyCaption?.value ?? DEFAULT_HIERARCHY_CAPTION}
+                    hierarchyTextWrapping={props.hierarchyTextWrapping === "noWrap" ? "noWrap" : "wrap"}
                     columns={gridColumns}
                     openNodeWhen={props.showIcons && props.iconPlacement !== "none" ? props.openNodeWhen : "header"}
                     animate={props.animate}
@@ -288,10 +289,11 @@ function toGridColumns(columns: ColumnsType[]): ReadonlyArray<TreeGridColumn<nev
         const isManualWidth = column.width === "manual";
         const common = {
             id: `column-${index}`,
-            title: column.header?.value ?? "",
+            title: column.header?.value?.trim() || `Column ${index + 1}`,
             width: isManualWidth ? Math.max(MIN_MANUAL_WIDTH, column.size) : AUTO_FILL_MIN_WIDTH,
             flexible: !isManualWidth,
-            align: toGridAlignment(column.alignment)
+            align: toGridAlignment(column.alignment),
+            textWrapping: column.textWrapping === "noWrap" ? "noWrap" : "wrap"
         } as const;
 
         switch (column.showContentAs) {

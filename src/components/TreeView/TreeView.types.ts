@@ -14,6 +14,7 @@ import type { CellPresentation } from "./columnPresentation";
 export type TreeIconKind = "folder" | "file" | "expanded" | "collapsed";
 export type TreeIconPlacement = "left" | "right" | "none";
 export type TreeSelectionMode = "single" | "multiple";
+export type TreeTextWrapping = "wrap" | "noWrap";
 
 export interface TreeIconOptions {
     showIcons: boolean;
@@ -34,6 +35,7 @@ export interface TreeGridColumn<TMetadata = unknown, TSource = unknown> {
     width: number;
     minWidth?: number;
     align?: "start" | "center" | "end";
+    textWrapping?: TreeTextWrapping;
     /** Share the remaining horizontal space instead of using a fixed width. `width` then acts as the minimum. */
     flexible?: boolean;
     /** Plain-text value, used for the cell title and accessible name. */
@@ -51,6 +53,7 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
     layout?: "tree" | "grid";
     columns?: ReadonlyArray<TreeGridColumn<TMetadata, TSource>>;
     hierarchyColumnTitle?: string;
+    hierarchyTextWrapping?: TreeTextWrapping;
     openNodeWhen?: "header" | "icon";
     animate?: boolean;
     showIcons?: boolean;

@@ -40,6 +40,7 @@ export function TreeView<TMetadata, TSource>({
     layout = "tree",
     columns,
     hierarchyColumnTitle,
+    hierarchyTextWrapping = "wrap",
     openNodeWhen = "icon",
     animate = false,
     showIcons = true,
@@ -179,16 +180,19 @@ export function TreeView<TMetadata, TSource>({
         renderNodeHeader === undefined &&
         renderExpandedContent === undefined &&
         !gridColumns.some(column => column.renderCell !== undefined);
-    const virtualScrollTop = virtualizeRows
+    const canUseFixedHeightVirtualization =
+        hierarchyTextWrapping === "noWrap" && gridColumns.every(column => column.textWrapping === "noWrap");
+    const useVirtualRows = virtualizeRows && canUseFixedHeightVirtualization;
+    const virtualScrollTop = useVirtualRows
         ? Math.min(
               viewportMetrics.scrollTop,
               Math.max(0, visibleNodes.length * virtualRowHeight - viewportMetrics.height)
           )
         : 0;
-    const virtualStartIndex = virtualizeRows
+    const virtualStartIndex = useVirtualRows
         ? Math.max(0, Math.floor(virtualScrollTop / virtualRowHeight) - GRID_VIRTUALIZATION_OVERSCAN)
         : 0;
-    const virtualEndIndex = virtualizeRows
+    const virtualEndIndex = useVirtualRows
         ? Math.min(
               visibleNodes.length,
               Math.ceil((virtualScrollTop + viewportMetrics.height) / virtualRowHeight) + GRID_VIRTUALIZATION_OVERSCAN
@@ -208,7 +212,7 @@ export function TreeView<TMetadata, TSource>({
     }, []);
 
     useLayoutEffect(() => {
-        if (!virtualizeRows) {
+        if (!useVirtualRows) {
             return;
         }
         const viewport = viewportRef.current;
@@ -233,7 +237,7 @@ export function TreeView<TMetadata, TSource>({
         const observer = new ResizeObserver(measure);
         observer.observe(viewport);
         return () => observer.disconnect();
-    }, [virtualizeRows]);
+    }, [useVirtualRows]);
 
     useLayoutEffect(() => {
         const pendingNodeId = pendingFocusedNodeId.current;
@@ -319,7 +323,7 @@ export function TreeView<TMetadata, TSource>({
                                 role="columnheader"
                                 aria-colindex={1}
                             >
-                                {hierarchyColumnTitle ?? "Tree / Level"}
+                                {hierarchyColumnTitle?.trim() || "Level"}
                             </div>
                             {gridColumns.map((column, index) => (
                                 <div
@@ -329,17 +333,17 @@ export function TreeView<TMetadata, TSource>({
                                     }`}
                                     role="columnheader"
                                     aria-colindex={index + 2}
-                                    title={column.title}
+                                    title={column.title?.trim() || `Column ${index + 1}`}
                                 >
-                                    {column.title}
+                                    {column.title?.trim() || `Column ${index + 1}`}
                                 </div>
                             ))}
                         </div>
                     </div>
                     <div
-                        className={`advanced-tree__body${virtualizeRows ? " advanced-tree__body--virtual" : ""}`}
+                        className={`advanced-tree__body${useVirtualRows ? " advanced-tree__body--virtual" : ""}`}
                         role="rowgroup"
-                        style={virtualizeRows ? { height: visibleNodes.length * virtualRowHeight } : undefined}
+                        style={useVirtualRows ? { height: visibleNodes.length * virtualRowHeight } : undefined}
                     >
                         {visibleNodes.length === 0 && query ? (
                             <div className="advanced-tree__empty" role="status">
@@ -347,7 +351,7 @@ export function TreeView<TMetadata, TSource>({
                             </div>
                         ) : (
                             <>
-                                {virtualizeRows && (
+                                {useVirtualRows && (
                                     <div
                                         className="advanced-tree__virtual-spacer"
                                         aria-hidden="true"
@@ -387,7 +391,7 @@ export function TreeView<TMetadata, TSource>({
             }
             const index = visibleIndexById.get(nodeId);
             const viewport = viewportRef.current;
-            if (virtualizeRows && index !== undefined && viewport !== null) {
+            if (useVirtualRows && index !== undefined && viewport !== null) {
                 pendingFocusedNodeId.current = nodeId;
                 const nextTop = Math.max(
                     0,
@@ -397,7 +401,7 @@ export function TreeView<TMetadata, TSource>({
                 setViewportMetrics(current => ({ ...current, scrollTop: nextTop }));
             }
         },
-        [virtualizeRows, virtualRowHeight, visibleIndexById]
+        [useVirtualRows, virtualRowHeight, visibleIndexById]
     );
 
     useEffect(() => {
@@ -712,9 +716,10 @@ export function TreeView<TMetadata, TSource>({
                         key={node.id}
                         node={node}
                         columns={gridColumns}
+                        hierarchyWrapping={hierarchyTextWrapping}
                         searchQuery={query}
                         rowStyle={
-                            virtualizeRows
+                            useVirtualRows
                                 ? { top: index * virtualRowHeight, height: virtualRowHeight, minHeight: 0 }
                                 : undefined
                         }

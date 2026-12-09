@@ -12,6 +12,7 @@ interface TreeGridRowProps<TMetadata = unknown, TSource = unknown>
     columns: ReadonlyArray<TreeGridColumn<TMetadata, TSource>>;
     rowStyle?: CSSProperties;
     ariaRowIndex?: number;
+    hierarchyWrapping: "wrap" | "noWrap";
 }
 
 const MAX_HIERARCHY_INDENT_WIDTH = 180;
@@ -35,7 +36,8 @@ export function TreeGridRow<TMetadata, TSource>({
     tabIndex,
     searchQuery = "",
     rowStyle,
-    ariaRowIndex
+    ariaRowIndex,
+    hierarchyWrapping
 }: TreeGridRowProps<TMetadata, TSource>): ReactElement {
     const indentSize =
         node.level > 0
@@ -103,10 +105,13 @@ export function TreeGridRow<TMetadata, TSource>({
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
                         {node.level + 1}
                     </span>
-                    <span className="advanced-tree__node-content">
+                    <span className={`advanced-tree__node-content advanced-tree__node-content--${hierarchyWrapping}`}>
                         {nodeIcon}
                         {!hasLabelColumn && (
-                            <span className="advanced-tree__custom-header" data-advanced-tree-node-header="true">
+                            <span
+                                className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}
+                                data-advanced-tree-node-header="true"
+                            >
                                 {headerContent ?? highlightText(node.label, searchQuery)}
                             </span>
                         )}
@@ -122,6 +127,7 @@ export function TreeGridRow<TMetadata, TSource>({
                     const alignment = column.align ?? "start";
                     const isNodeHeader = column.id === "label";
                     const customCell = column.renderCell?.(node);
+                    const wrapping = column.textWrapping === "noWrap" ? "noWrap" : "wrap";
                     const presentation = selected ? undefined : column.getCellPresentation?.(node);
                     const cellStyle: CSSProperties | undefined = presentation
                         ? {
@@ -134,14 +140,16 @@ export function TreeGridRow<TMetadata, TSource>({
                     return (
                         <div
                             key={column.id}
-                            className={`advanced-tree__cell advanced-tree__cell--${alignment}${
+                            className={`advanced-tree__cell advanced-tree__cell--${alignment} advanced-tree__text--${wrapping}${
                                 isNodeHeader ? " advanced-tree__node-header-cell" : ""
                             }${presentation ? " advanced-tree__cell--conditional" : ""}`}
                             style={cellStyle}
                             role="gridcell"
                             aria-colindex={index + 2}
                             aria-label={
-                                column.renderCell === undefined ? `${column.title}: ${displayValue}` : undefined
+                                column.renderCell === undefined
+                                    ? `${column.title?.trim() || `Column ${index + 1}`}: ${displayValue}`
+                                    : undefined
                             }
                             title={displayValue === "" ? undefined : displayValue}
                             data-advanced-tree-node-header={isNodeHeader ? "true" : undefined}

@@ -33,11 +33,15 @@ export type IconPlacementEnum = "left" | "right" | "none";
 
 export type SelectionModeEnum = "single" | "multiple";
 
+export type HierarchyTextWrappingEnum = "wrap" | "noWrap";
+
 export type ShowContentAsEnum = "attribute" | "dynamicText" | "customContent";
 
 export type WidthEnum = "autoFill" | "manual";
 
 export type AlignmentEnum = "left" | "center" | "right";
+
+export type TextWrappingEnum = "wrap" | "noWrap";
 
 export type FormatTypeEnum = "none" | "integer" | "decimal" | "percentage" | "currency";
 
@@ -64,6 +68,7 @@ export interface ColumnsType {
     width: WidthEnum;
     size: number;
     alignment: AlignmentEnum;
+    textWrapping: TextWrappingEnum;
     formatType: FormatTypeEnum;
     locale: string;
     minimumFractionDigits: number;
@@ -95,6 +100,7 @@ export interface ColumnsPreviewType {
     width: WidthEnum;
     size: number | null;
     alignment: AlignmentEnum;
+    textWrapping: TextWrappingEnum;
     formatType: FormatTypeEnum;
     locale: string;
     minimumFractionDigits: number | null;
@@ -162,6 +168,7 @@ export interface AdvancedTreeContainerProps {
     selectedNodes: SelectionSingleValue | SelectionMultiValue;
     selectedNodeId?: EditableValue<string>;
     hierarchyCaption?: DynamicValue<string>;
+    hierarchyTextWrapping: HierarchyTextWrappingEnum;
     columns: ColumnsType[];
 }
 
@@ -232,5 +239,6 @@ export interface AdvancedTreePreviewProps {
     selectedNodes: "Single" | "Multi";
     selectedNodeId: string;
     hierarchyCaption: string;
+    hierarchyTextWrapping: HierarchyTextWrappingEnum;
     columns: ColumnsPreviewType[];
 }

@@ -24,8 +24,8 @@
 }
 
 .advanced-tree__content {
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
+    min-width: max-content;
 }
 
 /* With no extra columns configured, the hierarchy/header cell carries the whole row (for example a
@@ -84,13 +84,28 @@
 .advanced-tree__cell {
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.advanced-tree__cell.advanced-tree__text--noWrap,
+.advanced-tree__custom-header.advanced-tree__text--noWrap {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.advanced-tree__cell.advanced-tree__text--wrap,
+.advanced-tree__custom-header.advanced-tree__text--wrap {
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .advanced-tree__header-cell {
     display: flex;
     align-items: center;
     border-inline-end: 1px solid var(--advanced-tree-border-color);
+    padding-block: 0.4rem;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .advanced-tree__hierarchy-header {

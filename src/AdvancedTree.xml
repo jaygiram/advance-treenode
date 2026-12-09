@@ -235,6 +235,14 @@
                     <translation lang="en_US">Tree / Level</translation>
                 </translations>
             </property>
+            <property key="hierarchyTextWrapping" type="enumeration" defaultValue="wrap">
+                <caption>Tree column text wrapping</caption>
+                <description>Choose whether hierarchy labels wrap onto additional lines or stay on one line with an ellipsis.</description>
+                <enumerationValues>
+                    <enumerationValue key="wrap">Wrap</enumerationValue>
+                    <enumerationValue key="noWrap">No wrap</enumerationValue>
+                </enumerationValues>
+            </property>
             <property key="columns" type="object" isList="true" required="false">
                 <caption>Columns</caption>
                 <description>Extra columns shown to the right of the tree column. Leave empty to show only the tree column.</description>
@@ -296,6 +304,14 @@
                                 <enumerationValue key="left">Left</enumerationValue>
                                 <enumerationValue key="center">Center</enumerationValue>
                                 <enumerationValue key="right">Right</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                        <property key="textWrapping" type="enumeration" defaultValue="wrap">
+                            <caption>Text Wrapping</caption>
+                            <description>Wrap text onto additional lines or keep it on one line with an ellipsis.</description>
+                            <enumerationValues>
+                                <enumerationValue key="wrap">Wrap</enumerationValue>
+                                <enumerationValue key="noWrap">No wrap</enumerationValue>
                             </enumerationValues>
                         </property>
                     </propertyGroup>

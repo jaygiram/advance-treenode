@@ -630,7 +630,11 @@ describe("TreeView grid layout", () => {
         }));
         const engine = createEngine(records);
         act(() => engine.expandAll());
-        const tree = mountTree(engine, { layout: "grid", showToolbar: false });
+        const tree = mountTree(engine, {
+            layout: "grid",
+            showToolbar: false,
+            hierarchyTextWrapping: "noWrap"
+        });
 
         try {
             const viewport = tree.container.querySelector(".advanced-tree__viewport");
@@ -984,6 +988,53 @@ describe("TreeView configurable grid columns", () => {
             assert.equal(cell?.textContent, "P-root");
             assert.equal(cell?.getAttribute("aria-label"), "Part: P-root");
             assert.equal(cell?.getAttribute("title"), "P-root");
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("uses safe caption fallbacks and applies wrapping modes to matching cells", () => {
+        const tree = mountTree(createEngine(records), {
+            layout: "grid",
+            columns: [
+                { id: "wrapped", title: "  ", width: 120, getValue: () => "A long value", textWrapping: "wrap" },
+                { id: "fixed", title: "Code", width: 90, getValue: () => "A long code", textWrapping: "noWrap" }
+            ]
+        });
+
+        try {
+            const headers = [...tree.container.querySelectorAll('[role="columnheader"]')];
+            assert.deepEqual(
+                headers.map(header => header.textContent),
+                ["Level", "Column 1", "Code"]
+            );
+            const row = getRow(tree.container, "root");
+            assert.equal(
+                row.querySelector('[aria-colindex="2"]')?.classList.contains("advanced-tree__text--wrap"),
+                true
+            );
+            assert.equal(
+                row.querySelector('[aria-colindex="3"]')?.classList.contains("advanced-tree__text--noWrap"),
+                true
+            );
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("falls back from fixed-height virtualization when wrapping can change row height", () => {
+        const records = Array.from({ length: 301 }, (_, index) => ({
+            id: `n-${index}`,
+            parentId: null,
+            label: `N ${index}`
+        }));
+        const tree = mountTree(createEngine(records), { layout: "grid", showToolbar: false });
+        try {
+            assert.equal(tree.container.querySelector(".advanced-tree__row--virtual"), null);
+            assert.equal(
+                tree.container.querySelector(".advanced-tree__viewport")?.getAttribute("aria-rowcount"),
+                "302"
+            );
         } finally {
             unmountTree(tree);
         }

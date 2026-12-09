@@ -58,6 +58,7 @@ function createColumn(overrides: Partial<ColumnsPreviewType> = {}): ColumnsPrevi
         width: "manual",
         size: 190,
         alignment: "left",
+        textWrapping: "wrap",
         formatType: "none",
         locale: "en-US",
         minimumFractionDigits: 0,
@@ -131,6 +132,7 @@ function createProps(overrides: Partial<AdvancedTreePreviewProps> = {}): Advance
         selectedNodes: "Single",
         selectedNodeId: "",
         hierarchyCaption: "Assembly / Level",
+        hierarchyTextWrapping: "wrap",
         columns: [],
         ...overrides
     };
