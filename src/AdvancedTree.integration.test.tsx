@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { act, createElement } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { JSDOM } from "jsdom";
-import type { ObjectItem } from "mendix";
+import type { ListValue, ObjectItem } from "mendix";
 import type { AdvancedTreeContainerProps } from "../typings/AdvancedTreeProps";
 
 type AdvancedTreeComponent = typeof import("./AdvancedTree").AdvancedTree;
@@ -137,6 +137,46 @@ function getRow(container: HTMLElement, id: string): HTMLElement {
 }
 
 describe("Advanced Tree Mendix selection and actions", () => {
+    it("requests the full list and builds the hierarchy when Mendix publishes the completed datasource", () => {
+        const limitChanges: Array<number | undefined> = [];
+        const baseDatasource = createProps().dataSource;
+        const partialDatasource = {
+            ...baseDatasource,
+            limit: 1,
+            items: [parent],
+            hasMoreItems: true,
+            setLimit: (limit: number | undefined) => {
+                limitChanges.push(limit);
+            }
+        } as unknown as ListValue;
+        const props = createProps({ dataSource: partialDatasource });
+        const tree = mount(props);
+
+        try {
+            assert.deepEqual(limitChanges, [undefined]);
+            assert.match(tree.container.textContent ?? "", /Still loading the complete data set/);
+
+            const completeDatasource = {
+                ...partialDatasource,
+                limit: undefined as unknown as number,
+                items: [parent, child],
+                hasMoreItems: false
+            } as ListValue;
+            act(() => tree.root.render(createElement(AdvancedTree, { ...props, dataSource: completeDatasource })));
+
+            assert.equal(limitChanges.length, 1);
+            assert.ok(tree.container.querySelector(`[data-tree-node-id="${parent.id}"]`));
+            assert.equal(tree.container.querySelector('[role="status"]'), null);
+
+            act(() => tree.root.render(createElement(AdvancedTree, { ...props, dataSource: completeDatasource })));
+            assert.equal(limitChanges.length, 1);
+            act(() => tree.container.querySelector<HTMLButtonElement>(".advanced-tree__toggle")?.click());
+            assert.ok(tree.container.querySelector(`[data-tree-node-id="${child.id}"]`));
+        } finally {
+            unmount(tree);
+        }
+    });
+
     it("writes the selected ObjectItem and ID and supplies the row context to actions", () => {
         const selectedObjects: unknown[] = [];
         const selectedIds: unknown[] = [];

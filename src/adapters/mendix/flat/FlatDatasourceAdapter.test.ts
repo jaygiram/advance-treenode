@@ -238,18 +238,52 @@ describe("Mendix flat datasource adapter", () => {
         assert.equal("tree" in result, false);
     });
 
-    it("reports an available attribute with no value as missing-value", () => {
+    it("treats an empty or unavailable Parent ID as a root and reports a warning", () => {
         const item = objectItem("missing-value");
         const result = adaptFlatDatasource(
             input([item], {
-                parentIds: new Map([[item.id, { status: "available" }]]),
+                parentIds: new Map([[item.id, { status: "unavailable" }]]),
                 labels: values([item], () => "Node")
             })
         );
 
-        assert.equal(result.buildStatus, "invalid");
-        assert.equal(result.diagnostics[0].status, "missing-value");
-        assert.ok(result.errors.some(error => error.kind === "attribute" && error.code === "ATTRIBUTE_MISSING_VALUE"));
+        assert.equal(result.buildStatus, "ready");
+        assert.equal(result.tree[0].id, item.id);
+        assert.match(result.warnings?.[0] ?? "", /Parent ID value was unavailable/);
+    });
+
+    it("waits for loading attributes before reporting other mapped attribute failures", () => {
+        const loading = objectItem("loading-label");
+        const unavailable = objectItem("unavailable-label");
+        const result = adaptFlatDatasource(
+            input([loading, unavailable], {
+                parentIds: new Map([
+                    [loading.id, { status: "unavailable" }],
+                    [unavailable.id, { status: "available", value: "" }]
+                ]),
+                labels: new Map([
+                    [loading.id, { status: "loading" }],
+                    [unavailable.id, { status: "unavailable" }]
+                ])
+            })
+        );
+
+        assert.equal(result.buildStatus, "pending");
+        assert.deepEqual(result.errors, []);
+        assert.ok(result.diagnostics.every(issue => issue.status === "loading"));
+    });
+
+    it("renders all nodes as roots and warns when Parent ID is not configured", () => {
+        const item = objectItem("no-parent-mapping");
+        const adapterInput = input([item], {
+            labels: values([item], () => "Node")
+        });
+        adapterInput.parentIdAttribute = undefined;
+        const result = adaptFlatDatasource(adapterInput);
+
+        assert.equal(result.buildStatus, "ready");
+        assert.equal(result.tree[0].parentId, null);
+        assert.match(result.warnings?.[0] ?? "", /No Parent ID attribute is configured/);
     });
 
     it("defers partial data without reporting a missing parent or building a tree", () => {
@@ -323,7 +357,7 @@ describe("Mendix flat datasource adapter", () => {
         assert.equal("tree" in result, false);
     });
 
-    it("reports self-parenting and multi-node cycles", () => {
+    it("normalizes self-parent roots and breaks multi-node cycles safely", () => {
         const self = objectItem("self");
         const selfResult = adaptFlatDatasource(
             input([self], {
@@ -331,7 +365,9 @@ describe("Mendix flat datasource adapter", () => {
                 labels: values([self], () => "Self")
             })
         );
-        assert.ok(selfResult.errors.some(error => error.kind === "hierarchy" && error.code === "SELF_PARENT"));
+        assert.equal(selfResult.buildStatus, "ready");
+        assert.equal(selfResult.tree[0].parentId, null);
+        assert.match(selfResult.warnings?.[0] ?? "", /referenced itself/);
 
         const a = objectItem("cycle-a");
         const b = objectItem("cycle-b");
@@ -344,7 +380,10 @@ describe("Mendix flat datasource adapter", () => {
                 labels: values([a, b], item => item.id)
             })
         );
-        assert.ok(cycleResult.errors.some(error => error.kind === "hierarchy" && error.code === "CYCLE"));
+        assert.equal(cycleResult.buildStatus, "ready");
+        assert.equal(cycleResult.tree.length, 1);
+        assert.equal(cycleResult.tree[0].id, a.id);
+        assert.match(cycleResult.warnings?.[0] ?? "", /cycle .* was broken/i);
     });
 
     it("retains prior records only as stale while the datasource is loading", () => {
@@ -520,11 +559,12 @@ describe("orphan handling and root parent ID", () => {
         );
     });
 
-    it("never hides self-parents, cycles, or duplicate IDs", () => {
+    it("breaks cycles safely while still reporting duplicate IDs", () => {
         const cycle = businessInput(["A", "B"], { A: "B", B: "A" }, { orphanHandling: "treatAsRoot" });
         const cycleResult = adaptFlatDatasource(cycle.input);
-        assert.equal(cycleResult.buildStatus, "invalid");
-        assert.ok(cycleResult.errors.some(error => error.kind === "hierarchy" && error.code === "CYCLE"));
+        assert.equal(cycleResult.buildStatus, "ready");
+        assert.equal(cycleResult.tree.length, 1);
+        assert.ok(cycleResult.warnings?.some(warning => /cycle/i.test(warning)));
 
         const duplicate = businessInput(["A", "A"], {}, { orphanHandling: "treatAsRoot" });
         const duplicateResult = adaptFlatDatasource(duplicate.input);

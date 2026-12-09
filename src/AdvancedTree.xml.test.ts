@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import type { AdvancedTreePreviewProps } from "../typings/AdvancedTreeProps";
+import { check } from "./AdvancedTree.editorConfig";
 
 interface XmlProperty {
     $: Record<string, string>;
@@ -62,5 +64,21 @@ describe("Advanced Tree Mendix widget XML", () => {
         assert.ok(keys.every(key => key.length > 0));
         assert.equal(new Set(keys).size, keys.length);
         assert.ok(propertyGroups.every(property => property.$.type && property.caption?.[0] && property.description));
+    });
+
+    it("allows an optional Parent ID mapping and explains the root fallback", () => {
+        const problems = check({
+            hierarchyMode: "attribute",
+            nodeIdStrategy: "objectGuid",
+            parentIdAttribute: undefined,
+            nodeIdAttribute: undefined,
+            selectionMode: "single",
+            selectedNodes: "Single",
+            columns: []
+        } as unknown as AdvancedTreePreviewProps);
+
+        const parentProblem = problems.find(problem => problem.property === "parentIdAttribute");
+        assert.equal(parentProblem?.severity, "warning");
+        assert.match(parentProblem?.message ?? "", /shown as roots/);
     });
 });

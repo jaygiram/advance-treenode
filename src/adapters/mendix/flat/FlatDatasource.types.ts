@@ -104,7 +104,7 @@ type FlatDatasourceIssues = readonly FlatDatasourceAttributeIssue[];
 type FlatDatasourceErrors = readonly FlatDatasourceError[];
 type LoadingAttributeIssues = ReadonlyArray<Extract<FlatDatasourceAttributeIssue, { status: "loading" }>>;
 
-export type FlatDatasourceResult =
+export type FlatDatasourceResult = (
     | {
           dataSourceStatus: "unavailable";
           reason: "not-configured" | "value-unavailable";
@@ -165,4 +165,8 @@ export type FlatDatasourceResult =
           buildStatus: "ready";
           validation: TreeValidationResult;
           tree: ReadonlyArray<TreeNode<never, ObjectItem>>;
-      };
+      }
+) & {
+    /** Non-fatal data-quality/configuration notes that do not prevent rendering the available rows. */
+    warnings?: readonly string[];
+};

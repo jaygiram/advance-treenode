@@ -283,8 +283,8 @@ export function check(values: AdvancedTreePreviewProps): Problem[] {
         if (!values.parentIdAttribute) {
             problems.push({
                 property: "parentIdAttribute",
-                severity: "error",
-                message: "Select the Parent ID attribute, or switch to the Parent association mode."
+                severity: "warning",
+                message: "No Parent ID attribute is configured; all datasource rows will be shown as roots."
             });
         }
         if (values.nodeIdStrategy === "businessAttribute" && !values.nodeIdAttribute) {

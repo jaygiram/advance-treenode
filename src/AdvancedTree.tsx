@@ -7,6 +7,7 @@ import { TreeEngine } from "./core/engine/TreeEngine";
 import type { TreeNode } from "./core/types/TreeNode";
 import {
     adaptFlatDatasource,
+    requestFullDataSource,
     type FlatDatasourceAttributeIssue,
     type FlatDatasourceError,
     type FlatDatasourceInput,
@@ -91,6 +92,11 @@ function ConfiguredFlatDatasourceTree({
 }): ReactElement {
     const { dataSource, parentIdAttribute, labelAttribute } = props;
     const [acceptedSnapshot, setAcceptedSnapshot] = useState<AcceptedDatasourceSnapshot | null>(null);
+
+    useEffect(() => {
+        requestFullDataSource(dataSource);
+    }, [dataSource]);
+
     const hasExpandedContent = props.expandedContent !== undefined;
     const customHeader = props.headerType === "custom" ? props.customHeader : undefined;
     const expandedContent = props.expandedContent;
@@ -198,6 +204,13 @@ function ConfiguredFlatDatasourceTree({
                         <li key={`${issue.field}-${issue.objectGuid}-${issue.status}-${index}`}>
                             {formatAttributeIssue(issue)}
                         </li>
+                    ))}
+                </ul>
+            )}
+            {result.warnings && result.warnings.length > 0 && (
+                <ul className="advanced-tree__warnings" role="status" aria-live="polite">
+                    {result.warnings.map(warning => (
+                        <li key={warning}>{warning}</li>
                     ))}
                 </ul>
             )}
@@ -441,7 +454,8 @@ function getStatusMessage(
         }
         message = isShowingStaleSnapshot ? "Updating the tree." : "Preparing the tree.";
     } else if (result.completeness === "partial") {
-        message = "Datasource results are incomplete; waiting for a complete result.";
+        message =
+            "Still loading the complete data set needed to build the tree. Check for a datasource row limit or a surrounding widget that paginates the list.";
     } else if (result.buildStatus === "pending") {
         message = "Mapped attributes are still loading.";
     } else {

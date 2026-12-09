@@ -53,7 +53,7 @@
             </property>
             <property key="parentIdAttribute" type="attribute" dataSource="dataSource" required="false">
                 <caption>Parent ID</caption>
-                <description>Attribute holding the Node ID of the parent. An empty string marks a root node.</description>
+                <description>Optional attribute holding the Node ID of the parent. Empty or unavailable values are treated as roots with a warning.</description>
                 <attributeTypes>
                     <attributeType name="String"/>
                 </attributeTypes>

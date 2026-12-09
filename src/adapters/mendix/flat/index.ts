@@ -1,4 +1,5 @@
 export { adaptFlatDatasource } from "./FlatDatasourceAdapter";
+export { requestFullDataSource } from "./requestFullDataSource";
 export type {
     FlatAttributeField,
     FlatDatasourceAttributeIssue,

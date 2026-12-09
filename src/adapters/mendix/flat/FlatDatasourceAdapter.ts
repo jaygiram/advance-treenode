@@ -90,7 +90,7 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
     const nodeIdReader =
         !isAssociationMode && input.strategy === "businessAttribute" ? input.nodeIdAttribute?.get : undefined;
     if (
-        (isAssociationMode ? parentAssociation === undefined : parentIdAttribute === undefined) ||
+        (isAssociationMode && parentAssociation === undefined) ||
         (!isAssociationMode && input.strategy === "businessAttribute" && nodeIdReader === undefined)
     ) {
         return configurationResult(isComplete, page, getConfigurationErrors(input));
@@ -102,6 +102,10 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
     const records: Array<FlatTreeRecord<never, ObjectItem>> = [];
     const diagnostics: FlatDatasourceAttributeIssue[] = [];
     const errors: FlatDatasourceError[] = [];
+    const warnings = new Set<string>();
+    if (!isAssociationMode && parentIdReader === undefined) {
+        warnings.add("No Parent ID attribute is configured; all nodes were shown as roots.");
+    }
     const loadingObjectGuids = new Set<string>();
 
     dataSource.items.forEach(item => {
@@ -109,11 +113,19 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
             nodeIdReader === undefined
                 ? ({ status: "available", value: item.id } as const)
                 : readAttribute(nodeIdReader, item);
-        const parentIdRead = isAssociationMode
+        let parentIdRead = isAssociationMode
             ? readParentReference(parentReferenceReader, item)
             : parentIdReader === undefined
-            ? ({ status: "unavailable" } as const)
+            ? ({ status: "available", value: "" } as const)
             : readAttribute(parentIdReader, item);
+        if (parentIdRead.status === "unavailable" || parentIdRead.status === "missing-value") {
+            warnings.add(
+                isAssociationMode
+                    ? "A parent association value was unavailable; affected nodes were shown as roots."
+                    : "A Parent ID value was unavailable; affected nodes were shown as roots."
+            );
+            parentIdRead = { status: "available", value: "" };
+        }
         const labelRead =
             labelReader === undefined
                 ? ({ status: "available", value: "" } as const)
@@ -157,6 +169,33 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
     });
 
     const staleRecords = getStaleRecords(input.previousRecords ?? [], loadingObjectGuids);
+
+    if (loadingObjectGuids.size > 0) {
+        const loadingDiagnostics = diagnostics.filter(
+            (issue): issue is Extract<FlatDatasourceAttributeIssue, { status: "loading" }> => issue.status === "loading"
+        );
+        if (isComplete) {
+            return {
+                dataSourceStatus: "available",
+                completeness: "complete",
+                records,
+                staleRecords,
+                diagnostics: loadingDiagnostics,
+                errors: [],
+                buildStatus: "pending"
+            };
+        }
+        return {
+            dataSourceStatus: "available",
+            completeness: "partial",
+            page,
+            records,
+            staleRecords,
+            diagnostics: loadingDiagnostics,
+            errors: [],
+            buildStatus: "deferred"
+        };
+    }
 
     if (!isComplete) {
         return {
@@ -210,7 +249,9 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
         };
     }
 
-    const normalizedRecords = normalizeOrphans(records, input.orphanHandling ?? "error", input.rootParentId);
+    const normalized = normalizeOrphans(records, input.orphanHandling ?? "error", input.rootParentId);
+    normalized.warnings.forEach(warning => warnings.add(warning));
+    const normalizedRecords = normalized.records;
     const validation = validateFlatTreeRecords(normalizedRecords);
     if (!validation.isValid) {
         return {
@@ -232,6 +273,7 @@ export function adaptFlatDatasource(input: FlatDatasourceInput): FlatDatasourceR
         staleRecords: [],
         diagnostics: [],
         errors: [],
+        warnings: Array.from(warnings),
         buildStatus: "ready",
         validation,
         tree: buildTreeFromFlatRecords(normalizedRecords)
@@ -244,8 +286,6 @@ function getConfigurationErrors(input: FlatDatasourceInput): FlatDatasourceError
         if (input.parentAssociation === undefined) {
             errors.push({ kind: "configuration", code: "MISSING_PARENT_ASSOCIATION_MAPPING" });
         }
-    } else if (input.parentIdAttribute === undefined) {
-        errors.push({ kind: "configuration", code: "MISSING_PARENT_MAPPING" });
     }
     if (
         input.hierarchyMode !== "association" &&
@@ -320,20 +360,65 @@ function normalizeOrphans(
     records: ReadonlyArray<FlatTreeRecord<never, ObjectItem>>,
     orphanHandling: "error" | "treatAsRoot",
     rootParentId: string | undefined
-): ReadonlyArray<FlatTreeRecord<never, ObjectItem>> {
+): { records: ReadonlyArray<FlatTreeRecord<never, ObjectItem>>; warnings: string[] } {
     const trimmedRootParentId = rootParentId?.trim();
     if (orphanHandling === "error" && (trimmedRootParentId === undefined || trimmedRootParentId === "")) {
-        return records;
+        return normalizeUnsafeParentLinks(records);
     }
 
     const knownIds = new Set(records.map(record => record.id));
-    return records.map(record => {
+    const warnings: string[] = [];
+    const normalized = records.map(record => {
         if (record.parentId === null || knownIds.has(record.parentId)) {
             return record;
         }
         const isConfiguredRoot = trimmedRootParentId !== undefined && record.parentId === trimmedRootParentId;
-        return isConfiguredRoot || orphanHandling === "treatAsRoot" ? { ...record, parentId: null } : record;
+        if (isConfiguredRoot || orphanHandling === "treatAsRoot") {
+            warnings.push(`Node ${record.id} referenced a parent outside the datasource and was shown as a root.`);
+            return { ...record, parentId: null };
+        }
+        return record;
     });
+    const safe = normalizeUnsafeParentLinks(normalized);
+    return { records: safe.records, warnings: [...warnings, ...safe.warnings] };
+}
+
+function normalizeUnsafeParentLinks(records: ReadonlyArray<FlatTreeRecord<never, ObjectItem>>): {
+    records: ReadonlyArray<FlatTreeRecord<never, ObjectItem>>;
+    warnings: string[];
+} {
+    const warnings: string[] = [];
+    let normalized = records.map(record => {
+        if (record.parentId === record.id) {
+            warnings.push(`Node ${record.id} referenced itself as its parent and was shown as a root.`);
+            return { ...record, parentId: null };
+        }
+        return record;
+    });
+
+    // Break each cycle at its earliest datasource row so valid records still render in source order.
+    while (true) {
+        const cycles = validateFlatTreeRecords(normalized).circularRelationships;
+        if (cycles.length === 0) {
+            break;
+        }
+        const positions = new Map(normalized.map((record, index) => [record.id, index]));
+        const cycleRoots = new Set(
+            cycles.map(cycle =>
+                cycle.reduce((earliest, id) =>
+                    (positions.get(id) ?? 0) < (positions.get(earliest) ?? 0) ? id : earliest
+                )
+            )
+        );
+        normalized = normalized.map(record => {
+            if (!cycleRoots.has(record.id)) {
+                return record;
+            }
+            warnings.push(`A cycle involving node ${record.id} was broken by showing it as a root.`);
+            return { ...record, parentId: null };
+        });
+    }
+    return { records: normalized, warnings };
 }
 
 function toAttributeError(
