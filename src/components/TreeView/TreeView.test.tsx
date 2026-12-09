@@ -1007,4 +1007,32 @@ describe("TreeView configurable grid columns", () => {
             unmountTree(tree);
         }
     });
+
+    it("lets the hierarchy column fill the row when there are no extra columns, instead of capping it", () => {
+        const withoutColumns = mountTree(createEngine(records), { layout: "grid" });
+        const withColumns = mountTree(createEngine(records), {
+            layout: "grid",
+            columns: [{ id: "a", title: "A", width: 120, getValue: () => "" }]
+        });
+
+        try {
+            const soloContent = withoutColumns.container.querySelector(".advanced-tree__content");
+            assert.ok(soloContent instanceof dom.window.HTMLElement);
+            assert.equal(soloContent.style.getPropertyValue("--advanced-tree-grid-columns"), "minmax(260px, 1fr)");
+            assert.ok(soloContent.classList.contains("advanced-tree__content--single-column"));
+
+            // Once there is at least one real column, the hierarchy column goes back to its normal capped
+            // width, same as before this change, and the extra column takes the rest of the row.
+            const multiContent = withColumns.container.querySelector(".advanced-tree__content");
+            assert.ok(multiContent instanceof dom.window.HTMLElement);
+            assert.equal(
+                multiContent.style.getPropertyValue("--advanced-tree-grid-columns"),
+                "minmax(260px, 320px) 120px"
+            );
+            assert.equal(multiContent.classList.contains("advanced-tree__content--single-column"), false);
+        } finally {
+            unmountTree(withoutColumns);
+            unmountTree(withColumns);
+        }
+    });
 });

@@ -28,6 +28,14 @@
     min-width: 100%;
 }
 
+/* With no extra columns configured, the hierarchy/header cell carries the whole row (for example a
+   custom node header). Force the row to the viewport's width instead of shrink-wrapping to the header
+   content's own natural size, so that content stretches across the row instead of being squeezed into a
+   narrow column with blank space left over to its right. */
+.advanced-tree__content--single-column {
+    width: 100%;
+}
+
 .advanced-tree__header-group {
     position: sticky;
     z-index: 5;
@@ -129,6 +137,14 @@
     width: 100%;
     min-width: 0;
     white-space: normal;
+}
+
+.advanced-tree__node-content {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--advanced-tree-column-gap);
+    min-width: 0;
 }
 
 .advanced-tree__custom-header > * {

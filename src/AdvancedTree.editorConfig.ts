@@ -332,6 +332,38 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
                   fontSize: 12
               };
 
+    // The Columns property has no drop zone of its own (each column's content is picked from a list, not
+    // dropped onto the canvas), so without this it is invisible in the Studio Pro preview: it would look
+    // identical whether 14 columns were configured or none at all. Showing their captions here lets the
+    // modeler confirm at design time that columns are actually configured, instead of only finding out by
+    // running the page.
+    const columnsPreview: PreviewProps =
+        values.columns.length === 0
+            ? {
+                  type: "Text",
+                  content: "No columns configured — only the tree column will be shown.",
+                  fontSize: 12,
+                  italic: true
+              }
+            : {
+                  type: "RowLayout",
+                  columnSize: "grow",
+                  children: values.columns.map((column, index) => ({
+                      type: "Container",
+                      borders: true,
+                      padding: 4,
+                      children: [
+                          {
+                              type: "Text",
+                              content: column.header.trim() === "" ? `Column ${index + 1}` : column.header,
+                              bold: true,
+                              fontSize: 11
+                          },
+                          { type: "Text", content: describeColumnContent(column), fontSize: 11 }
+                      ]
+                  }))
+              };
+
     return {
         type: "Datasource",
         property: values.dataSource,
@@ -342,6 +374,8 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
             children: [
                 { type: "Text", content: "Custom node header", bold: true },
                 headerPreview,
+                { type: "Text", content: "Columns", bold: true },
+                columnsPreview,
                 { type: "Text", content: "Expanded node content", bold: true },
                 {
                     type: "DropZone",
@@ -352,6 +386,17 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
             ]
         }
     };
+}
+
+function describeColumnContent(column: AdvancedTreePreviewProps["columns"][number]): string {
+    switch (column.showContentAs) {
+        case "dynamicText":
+            return column.dynamicText.trim() === "" ? "Dynamic text (not set)" : "Dynamic text";
+        case "customContent":
+            return column.content.widgetCount === 0 ? "Custom content (empty)" : "Custom content";
+        default:
+            return column.attribute.trim() === "" ? "Attribute (not set)" : column.attribute;
+    }
 }
 
 // export function getCustomCaption(values: AdvancedTreePreviewProps, platform: Platform): string {

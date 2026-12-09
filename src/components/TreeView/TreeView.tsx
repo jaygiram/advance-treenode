@@ -242,8 +242,13 @@ export function TreeView<TMetadata, TSource>({
             pendingFocusedNodeId.current = null;
         }
     }, [renderedNodes]);
+    // With no extra columns configured, the hierarchy/header cell is the only content in the row, so it
+    // should fill the row's width. Otherwise it keeps its normal, capped width and the extra columns (or an
+    // "Auto fill" one among them) take up the rest. Without this, a wide custom node header (for example a
+    // table of several fields dropped into it) gets squeezed into a narrow fixed column and the rest of the
+    // row is left blank, which is what caused the data to look cramped against the left edge.
     const gridTemplateColumns = [
-        "minmax(260px, 320px)",
+        gridColumns.length === 0 ? "minmax(260px, 1fr)" : "minmax(260px, 320px)",
         ...gridColumns.map(column => {
             const width = Math.max(1, column.width);
             return column.flexible === true ? `minmax(${width}px, 1fr)` : `${width}px`;
@@ -301,7 +306,12 @@ export function TreeView<TMetadata, TSource>({
                 aria-rowcount={visibleNodes.length + 1}
                 onScroll={handleViewportScroll}
             >
-                <div className="advanced-tree__content" style={gridStyle}>
+                <div
+                    className={`advanced-tree__content${
+                        gridColumns.length === 0 ? " advanced-tree__content--single-column" : ""
+                    }`}
+                    style={gridStyle}
+                >
                     <div className="advanced-tree__header-group" role="rowgroup">
                         <div className="advanced-tree__header-row" role="row" aria-rowindex={1}>
                             <div
