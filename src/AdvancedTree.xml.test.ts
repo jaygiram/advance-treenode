@@ -11,6 +11,7 @@ interface XmlProperty {
     $: Record<string, string>;
     caption?: string[];
     description?: string[];
+    properties?: XmlProperty[];
     selectionTypes?: Array<{ selectionType?: Array<{ $: { name: string } }> }>;
     propertyGroup?: XmlProperty[];
     property?: XmlProperty[];
@@ -31,7 +32,8 @@ const formatTypeScript = localRequire("@mendix/pluggable-widgets-tools/dist/util
 function getProperties(properties: XmlProperty[]): XmlProperty[] {
     return properties.flatMap(property => [
         ...(property.property ?? []),
-        ...(property.propertyGroup ?? []).flatMap(group => getProperties([group]))
+        ...(property.propertyGroup ?? []).flatMap(group => getProperties([group])),
+        ...(property.properties ?? []).flatMap(group => getProperties([group]))
     ]);
 }
 
@@ -73,12 +75,53 @@ describe("Advanced Tree Mendix widget XML", () => {
             parentIdAttribute: undefined,
             nodeIdAttribute: undefined,
             selectionMode: "single",
-            selectedNodes: "Single",
-            columns: []
+            selectedNodes: "Single"
         } as unknown as AdvancedTreePreviewProps);
 
         const parentProblem = problems.find(problem => problem.property === "parentIdAttribute");
         assert.equal(parentProblem?.severity, "warning");
         assert.match(parentProblem?.message ?? "", /shown as roots/);
+    });
+
+    it("defines static header labels and removes only the Advanced Data Columns group", async () => {
+        const xml = await parseStringPromise(readFileSync(join(process.cwd(), "src/AdvancedTree.xml"), "utf8"));
+        const widgetProperties = xml.widget.properties[0].propertyGroup as XmlProperty[];
+        const groupCaptions = widgetProperties.map(group => group.$.caption);
+        const labelsIndex = widgetProperties.findIndex(group => group.$.caption === "Labels");
+        const hierarchyIndex = widgetProperties.findIndex(group => group.$.caption === "Hierarchy");
+
+        assert.deepEqual(groupCaptions, [
+            "Data",
+            "Hierarchy",
+            "Labels",
+            "Tree Node configuration",
+            "Icons",
+            "Icon Appearance",
+            "Toolbar",
+            "Events & Actions",
+            "Selection"
+        ]);
+        assert.ok(labelsIndex > hierarchyIndex);
+        const labels = widgetProperties[labelsIndex];
+        const labelList = getProperties([labels]).find(property => property.$.key === "labels");
+        assert.ok(labelList);
+        const caption = getProperties([labelList]).find(property => property.$.key === "caption");
+        assert.equal(caption?.$.type, "string");
+        const width = getProperties([labelList]).find(property => property.$.key === "labelWidth");
+        assert.equal(width?.$.type, "enumeration");
+        assert.equal(
+            getProperties([labelList]).some(property =>
+                ["attribute", "dynamicText", "content"].includes(property.$.key)
+            ),
+            false
+        );
+        assert.equal(groupCaptions.includes("Advanced Data Columns"), false);
+        assert.equal(
+            getProperties(widgetProperties).some(property => property.$.key === "columns"),
+            false
+        );
+
+        const xsd = readFileSync(join(process.cwd(), "node_modules/mendix/custom_widget.xsd"), "utf8");
+        assert.match(xsd, /<xs:enumeration value="string"\s*\/>/);
     });
 });

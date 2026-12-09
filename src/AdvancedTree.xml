@@ -21,6 +21,21 @@
             </property>
         </propertyGroup>
         <propertyGroup caption="Hierarchy">
+            <property key="hierarchyCaption" type="textTemplate" required="false">
+                <caption>Hierarchy caption</caption>
+                <description>Header of the first (Tree / Level) column. Defaults to "Tree / Level".</description>
+                <translations>
+                    <translation lang="en_US">Tree / Level</translation>
+                </translations>
+            </property>
+            <property key="hierarchyTextWrapping" type="enumeration" defaultValue="wrap">
+                <caption>Hierarchy text wrapping</caption>
+                <description>Choose whether node labels wrap onto additional lines or stay on one line with an ellipsis.</description>
+                <enumerationValues>
+                    <enumerationValue key="wrap">Wrap</enumerationValue>
+                    <enumerationValue key="noWrap">No wrap</enumerationValue>
+                </enumerationValues>
+            </property>
             <property key="hierarchyMode" type="enumeration" defaultValue="association">
                 <caption>Parent is defined by</caption>
                 <description>Association: a self-reference from each item to its parent (recommended, no ID matching needed). Attribute: a string attribute on each item that holds the parent's ID.</description>
@@ -69,6 +84,32 @@
             <property key="rootParentId" type="string" required="false">
                 <caption>Root parent ID</caption>
                 <description>Optional. A Parent ID value that is not itself a record (for example a virtual top node) and should be treated as the root. Other missing parents still follow the setting above.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Labels">
+            <property key="labels" type="object" isList="true" required="false">
+                <caption>Labels</caption>
+                <description>Header-only labels shown to the right of Tree / Level. Existing Custom Node Header widgets remain the row content.</description>
+                <properties>
+                    <propertyGroup caption="Label">
+                        <property key="caption" type="string" required="false">
+                            <caption>Caption</caption>
+                            <description>Static text shown in this header cell.</description>
+                        </property>
+                        <property key="labelWidth" type="enumeration" defaultValue="autoFill">
+                            <caption>Label width</caption>
+                            <description>Auto fill shares available space; Manual uses a fixed pixel width.</description>
+                            <enumerationValues>
+                                <enumerationValue key="autoFill">Auto fill</enumerationValue>
+                                <enumerationValue key="manual">Manual</enumerationValue>
+                            </enumerationValues>
+                        </property>
+                        <property key="size" type="integer" defaultValue="150">
+                            <caption>Width in pixels</caption>
+                            <description>Fixed width used when Label width is Manual.</description>
+                        </property>
+                    </propertyGroup>
+                </properties>
             </property>
         </propertyGroup>
         <propertyGroup caption="Tree Node configuration">
@@ -161,7 +202,7 @@
             </property>
             <property key="showSearch" type="boolean" defaultValue="true">
                 <caption>Show search</caption>
-                <description>Show a search field for node labels and configured text columns.</description>
+                <description>Show a search field for node labels.</description>
             </property>
             <property key="showExpandAll" type="boolean" defaultValue="true">
                 <caption>Show Expand All</caption>
@@ -225,205 +266,6 @@
                 <attributeTypes>
                     <attributeType name="String" />
                 </attributeTypes>
-            </property>
-        </propertyGroup>
-        <propertyGroup caption="Columns">
-            <property key="hierarchyCaption" type="textTemplate" required="false">
-                <caption>Tree column caption</caption>
-                <description>Header of the first (tree) column. Defaults to "Tree / Level".</description>
-                <translations>
-                    <translation lang="en_US">Tree / Level</translation>
-                </translations>
-            </property>
-            <property key="hierarchyTextWrapping" type="enumeration" defaultValue="wrap">
-                <caption>Tree column text wrapping</caption>
-                <description>Choose whether hierarchy labels wrap onto additional lines or stay on one line with an ellipsis.</description>
-                <enumerationValues>
-                    <enumerationValue key="wrap">Wrap</enumerationValue>
-                    <enumerationValue key="noWrap">No wrap</enumerationValue>
-                </enumerationValues>
-            </property>
-            <property key="columns" type="object" isList="true" required="false">
-                <caption>Columns</caption>
-                <description>Extra columns shown to the right of the tree column. Leave empty to show only the tree column.</description>
-                <properties>
-                    <propertyGroup caption="Column">
-                        <property key="header" type="textTemplate" required="false">
-                            <caption>Caption</caption>
-                            <description>Column header text.</description>
-                        </property>
-                        <property key="showContentAs" type="enumeration" defaultValue="attribute">
-                            <caption>Show</caption>
-                            <description>Attribute: display one attribute. Dynamic text: build text from several values. Custom content: place any widgets in the cell.</description>
-                            <enumerationValues>
-                                <enumerationValue key="attribute">Attribute</enumerationValue>
-                                <enumerationValue key="dynamicText">Dynamic text</enumerationValue>
-                                <enumerationValue key="customContent">Custom content</enumerationValue>
-                            </enumerationValues>
-                        </property>
-                        <property key="attribute" type="attribute" dataSource="../dataSource" required="false">
-                            <caption>Attribute</caption>
-                            <description>Value displayed with its Mendix formatting.</description>
-                            <attributeTypes>
-                                <attributeType name="AutoNumber"/>
-                                <attributeType name="Boolean"/>
-                                <attributeType name="DateTime"/>
-                                <attributeType name="Decimal"/>
-                                <attributeType name="Enum"/>
-                                <attributeType name="Integer"/>
-                                <attributeType name="Long"/>
-                                <attributeType name="String"/>
-                            </attributeTypes>
-                        </property>
-                        <property key="dynamicText" type="textTemplate" dataSource="../dataSource" required="false">
-                            <caption>Dynamic text</caption>
-                            <description>Text template evaluated for each node.</description>
-                        </property>
-                        <property key="content" type="widgets" dataSource="../dataSource" required="false">
-                            <caption>Content</caption>
-                            <description>Widgets rendered in this cell for each node.</description>
-                        </property>
-                    </propertyGroup>
-                    <propertyGroup caption="Appearance">
-                        <property key="width" type="enumeration" defaultValue="autoFill">
-                            <caption>Column width</caption>
-                            <description>Auto fill shares the remaining space. Manual uses a fixed pixel width.</description>
-                            <enumerationValues>
-                                <enumerationValue key="autoFill">Auto fill</enumerationValue>
-                                <enumerationValue key="manual">Manual</enumerationValue>
-                            </enumerationValues>
-                        </property>
-                        <property key="size" type="integer" defaultValue="150">
-                            <caption>Width (px)</caption>
-                            <description>Used when the column width is manual.</description>
-                        </property>
-                        <property key="alignment" type="enumeration" defaultValue="left">
-                            <caption>Alignment</caption>
-                            <description>Horizontal alignment of header and cell content.</description>
-                            <enumerationValues>
-                                <enumerationValue key="left">Left</enumerationValue>
-                                <enumerationValue key="center">Center</enumerationValue>
-                                <enumerationValue key="right">Right</enumerationValue>
-                            </enumerationValues>
-                        </property>
-                        <property key="textWrapping" type="enumeration" defaultValue="wrap">
-                            <caption>Text Wrapping</caption>
-                            <description>Wrap text onto additional lines or keep it on one line with an ellipsis.</description>
-                            <enumerationValues>
-                                <enumerationValue key="wrap">Wrap</enumerationValue>
-                                <enumerationValue key="noWrap">No wrap</enumerationValue>
-                            </enumerationValues>
-                        </property>
-                    </propertyGroup>
-                    <propertyGroup caption="Number Formatting">
-                        <property key="formatType" type="enumeration" defaultValue="none">
-                            <caption>Format type</caption>
-                            <description>Format supported numeric attributes as an integer, decimal, percentage or currency. None preserves Mendix formatting.</description>
-                            <enumerationValues>
-                                <enumerationValue key="none">None</enumerationValue>
-                                <enumerationValue key="integer">Integer</enumerationValue>
-                                <enumerationValue key="decimal">Decimal</enumerationValue>
-                                <enumerationValue key="percentage">Percentage</enumerationValue>
-                                <enumerationValue key="currency">Currency</enumerationValue>
-                            </enumerationValues>
-                        </property>
-                        <property key="locale" type="string" required="false">
-                            <caption>Locale</caption>
-                            <description>Optional BCP 47 locale such as en-US or de-DE. Empty uses the browser locale.</description>
-                        </property>
-                        <property key="minimumFractionDigits" type="integer" defaultValue="0">
-                            <caption>Minimum fraction digits</caption>
-                            <description>Minimum decimal places to display (0–20).</description>
-                        </property>
-                        <property key="maximumFractionDigits" type="integer" defaultValue="2">
-                            <caption>Maximum fraction digits</caption>
-                            <description>Maximum decimal places to display (0–20).</description>
-                        </property>
-                        <property key="currencyCode" type="string" defaultValue="USD" required="false">
-                            <caption>Currency code</caption>
-                            <description>ISO 4217 currency code used when Format type is Currency.</description>
-                        </property>
-                        <property key="useGrouping" type="boolean" defaultValue="true">
-                            <caption>Use thousand separators</caption>
-                            <description>Group digits according to the selected locale.</description>
-                        </property>
-                    </propertyGroup>
-                    <propertyGroup caption="Conditional Styling">
-                        <property key="conditionalStyling" type="boolean" defaultValue="false">
-                            <caption>Enable conditional styling</caption>
-                            <description>Apply a style to this cell when its value matches the configured condition.</description>
-                        </property>
-                        <property key="conditionOperator" type="enumeration" defaultValue="greaterThan">
-                            <caption>Condition</caption>
-                            <description>Compare numeric values or test whether the cell is empty.</description>
-                            <enumerationValues>
-                                <enumerationValue key="greaterThan">Greater than</enumerationValue>
-                                <enumerationValue key="lessThan">Less than</enumerationValue>
-                                <enumerationValue key="equal">Equal to</enumerationValue>
-                                <enumerationValue key="notEqual">Not equal to</enumerationValue>
-                                <enumerationValue key="greaterThanOrEqual">Greater than or equal to</enumerationValue>
-                                <enumerationValue key="lessThanOrEqual">Less than or equal to</enumerationValue>
-                                <enumerationValue key="positive">Positive</enumerationValue>
-                                <enumerationValue key="negative">Negative</enumerationValue>
-                                <enumerationValue key="zero">Zero</enumerationValue>
-                                <enumerationValue key="empty">Empty or null</enumerationValue>
-                            </enumerationValues>
-                        </property>
-                        <property key="comparisonValue" type="string" defaultValue="0" required="false">
-                            <caption>Comparison value</caption>
-                            <description>Numeric value used by comparison conditions.</description>
-                        </property>
-                        <property key="conditionalTextColor" type="string" required="false">
-                            <caption>Text color</caption>
-                            <description>Optional CSS color applied when the condition matches.</description>
-                        </property>
-                        <property key="conditionalBackgroundColor" type="string" required="false">
-                            <caption>Background color</caption>
-                            <description>Optional CSS color applied when the condition matches.</description>
-                        </property>
-                        <property key="conditionalFontWeight" type="enumeration" defaultValue="normal">
-                            <caption>Font weight</caption>
-                            <description>Font weight applied when the condition matches.</description>
-                            <enumerationValues>
-                                <enumerationValue key="normal">Normal</enumerationValue>
-                                <enumerationValue key="medium">Medium</enumerationValue>
-                                <enumerationValue key="bold">Bold</enumerationValue>
-                            </enumerationValues>
-                        </property>
-                        <property key="showStatusIndicator" type="boolean" defaultValue="false">
-                            <caption>Show status indicator</caption>
-                            <description>Show a small accessible-hidden color indicator for a matching condition or variance.</description>
-                        </property>
-                        <property key="varianceStyling" type="boolean" defaultValue="false">
-                            <caption>Enable variance styling</caption>
-                            <description>Apply separately configured positive, negative or neutral styling by numeric sign.</description>
-                        </property>
-                        <property key="positiveTextColor" type="string" required="false">
-                            <caption>Positive text color</caption>
-                            <description>Text color for positive values.</description>
-                        </property>
-                        <property key="positiveBackgroundColor" type="string" required="false">
-                            <caption>Positive background color</caption>
-                            <description>Background color for positive values.</description>
-                        </property>
-                        <property key="negativeTextColor" type="string" required="false">
-                            <caption>Negative text color</caption>
-                            <description>Text color for negative values.</description>
-                        </property>
-                        <property key="negativeBackgroundColor" type="string" required="false">
-                            <caption>Negative background color</caption>
-                            <description>Background color for negative values.</description>
-                        </property>
-                        <property key="zeroTextColor" type="string" required="false">
-                            <caption>Neutral text color</caption>
-                            <description>Text color for zero values.</description>
-                        </property>
-                        <property key="zeroBackgroundColor" type="string" required="false">
-                            <caption>Neutral background color</caption>
-                            <description>Background color for zero values.</description>
-                        </property>
-                    </propertyGroup>
-                </properties>
             </property>
         </propertyGroup>
     </properties>

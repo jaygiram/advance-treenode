@@ -1,6 +1,6 @@
 import { CSSProperties, ReactElement, ReactNode } from "react";
 import { TreeIcon } from "./TreeIcon";
-import { TreeGridColumn, TreeNodeRowProps } from "./TreeView.types";
+import { TreeNodeRowProps } from "./TreeView.types";
 
 type TreeGridIndentStyle = CSSProperties & {
     "--advanced-tree-indent-size": string;
@@ -9,7 +9,9 @@ type TreeGridIndentStyle = CSSProperties & {
 
 interface TreeGridRowProps<TMetadata = unknown, TSource = unknown>
     extends Omit<TreeNodeRowProps<TMetadata, TSource>, "positionInSet" | "setSize"> {
-    columns: ReadonlyArray<TreeGridColumn<TMetadata, TSource>>;
+    labelCount: number;
+    customHeaderTrackCount: number;
+    customHeaderSpan: number;
     rowStyle?: CSSProperties;
     ariaRowIndex?: number;
     hierarchyWrapping: "wrap" | "noWrap";
@@ -22,7 +24,9 @@ export function TreeGridRow<TMetadata, TSource>({
     node,
     headerContent,
     expandedContent,
-    columns,
+    labelCount,
+    customHeaderTrackCount,
+    customHeaderSpan,
     onFocus,
     onKeyDown,
     onRowClick,
@@ -48,7 +52,6 @@ export function TreeGridRow<TMetadata, TSource>({
         "--advanced-tree-indent-level": String(node.level)
     };
 
-    const hasLabelColumn = columns.some(column => column.id === "label");
     const hasExpandedContent = expandedContent !== undefined && expandedContent !== null && expandedContent !== false;
     const nodeIcon = icons.showIcons ? (
         <TreeIcon kind={isParent ? "folder" : "file"} icon={isParent ? icons.parentIcon : icons.leafIcon} />
@@ -107,72 +110,29 @@ export function TreeGridRow<TMetadata, TSource>({
                     </span>
                     <span className={`advanced-tree__node-content advanced-tree__node-content--${hierarchyWrapping}`}>
                         {nodeIcon}
-                        {!hasLabelColumn && (
-                            <span
-                                className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}
-                                data-advanced-tree-node-header="true"
-                            >
-                                {headerContent ?? highlightText(node.label, searchQuery)}
-                            </span>
-                        )}
+                        <span className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}>
+                            {highlightText(node.label, searchQuery)}
+                        </span>
                     </span>
                     {icons.placement === "right" && toggle}
                     {node.loading && (
                         <span className="advanced-tree__loading" role="status" aria-label={`Loading ${node.label}`} />
                     )}
                 </div>
-                {columns.map((column, index) => {
-                    const value = column.getValue(node);
-                    const displayValue = column.formatValue?.(node) ?? value;
-                    const alignment = column.align ?? "start";
-                    const isNodeHeader = column.id === "label";
-                    const customCell = column.renderCell?.(node);
-                    const wrapping = column.textWrapping === "noWrap" ? "noWrap" : "wrap";
-                    const presentation = selected ? undefined : column.getCellPresentation?.(node);
-                    const cellStyle: CSSProperties | undefined = presentation
-                        ? {
-                              color: presentation.color,
-                              backgroundColor: presentation.backgroundColor,
-                              fontWeight: presentation.fontWeight
-                          }
-                        : undefined;
-
-                    return (
-                        <div
-                            key={column.id}
-                            className={`advanced-tree__cell advanced-tree__cell--${alignment} advanced-tree__text--${wrapping}${
-                                isNodeHeader ? " advanced-tree__node-header-cell" : ""
-                            }${presentation ? " advanced-tree__cell--conditional" : ""}`}
-                            style={cellStyle}
-                            role="gridcell"
-                            aria-colindex={index + 2}
-                            aria-label={
-                                column.renderCell === undefined
-                                    ? `${column.title?.trim() || `Column ${index + 1}`}: ${displayValue}`
-                                    : undefined
-                            }
-                            title={displayValue === "" ? undefined : displayValue}
-                            data-advanced-tree-node-header={isNodeHeader ? "true" : undefined}
-                        >
-                            {isNodeHeader && headerContent !== undefined ? (
-                                <div className="advanced-tree__custom-header">{headerContent}</div>
-                            ) : column.renderCell === undefined ? (
-                                <>
-                                    {presentation?.statusColor && (
-                                        <span
-                                            className="advanced-tree__status-indicator"
-                                            aria-hidden="true"
-                                            style={{ color: presentation.statusColor }}
-                                        />
-                                    )}
-                                    {highlightText(displayValue, searchQuery)}
-                                </>
-                            ) : (
-                                customCell
-                            )}
+                {headerContent !== undefined && headerContent !== null && headerContent !== false && (
+                    <div
+                        className="advanced-tree__custom-header-cell"
+                        style={{ gridColumn: `2 / span ${customHeaderSpan}` }}
+                        role="gridcell"
+                        aria-colindex={2}
+                        aria-colspan={labelCount || customHeaderTrackCount || 1}
+                        data-advanced-tree-node-header="true"
+                    >
+                        <div className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}>
+                            {headerContent}
                         </div>
-                    );
-                })}
+                    </div>
+                )}
             </div>
             {hasExpandedContent && (
                 <div className="advanced-tree__expanded-row advanced-tree__expanded-row--grid" role="presentation">

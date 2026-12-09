@@ -16,7 +16,7 @@ import { useTreeEngine } from "../../hooks/useTreeEngine";
 import { TreeNode } from "../../core/types/TreeNode";
 import { TreeGridRow } from "./TreeGridRow";
 import { TreeNodeRow } from "./TreeNodeRow";
-import { TreeGridColumn, TreeViewProps } from "./TreeView.types";
+import { TreeViewProps } from "./TreeView.types";
 
 import "./TreeView.css";
 import "./TreeGrid.css";
@@ -38,7 +38,7 @@ export function TreeView<TMetadata, TSource>({
     className,
     style,
     layout = "tree",
-    columns,
+    labels = [],
     hierarchyColumnTitle,
     hierarchyTextWrapping = "wrap",
     openNodeWhen = "icon",
@@ -79,10 +79,7 @@ export function TreeView<TMetadata, TSource>({
     const collapseNodeGroups = useRef(new Map<string, ReadonlySet<string>>());
     const collapseAllTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const query = state.searchQuery.trim();
-    const filteredNodes = useMemo(
-        () => (query ? filterTree(engine.getRootNodes(), query, columns ?? []) : null),
-        [columns, engine, query]
-    );
+    const filteredNodes = useMemo(() => (query ? filterTree(engine.getRootNodes(), query) : null), [engine, query]);
     const visibleNodes = useMemo(
         () =>
             (filteredNodes ?? engine.getVisibleNodes()).map(node => {
@@ -170,18 +167,15 @@ export function TreeView<TMetadata, TSource>({
         "--advanced-tree-icon-spacing": `${normalizedIconSpacing}px`,
         ...(iconColor === undefined || iconColor.trim() === "" ? {} : { "--advanced-tree-icon-color": iconColor })
     };
-    const gridColumns: ReadonlyArray<TreeGridColumn<TMetadata, TSource>> = columns ?? [];
-    // Custom cells and expanded widgets may have variable heights, so keep those layouts fully rendered.
+    // Custom node headers and expanded widgets may have variable heights, so keep those layouts fully rendered.
     const virtualizeRows =
         layout === "grid" &&
         visibleNodes.length > GRID_VIRTUALIZATION_THRESHOLD &&
         !animate &&
         normalizedIconSize <= 36 &&
         renderNodeHeader === undefined &&
-        renderExpandedContent === undefined &&
-        !gridColumns.some(column => column.renderCell !== undefined);
-    const canUseFixedHeightVirtualization =
-        hierarchyTextWrapping === "noWrap" && gridColumns.every(column => column.textWrapping === "noWrap");
+        renderExpandedContent === undefined;
+    const canUseFixedHeightVirtualization = hierarchyTextWrapping === "noWrap";
     const useVirtualRows = virtualizeRows && canUseFixedHeightVirtualization;
     const virtualScrollTop = useVirtualRows
         ? Math.min(
@@ -246,17 +240,18 @@ export function TreeView<TMetadata, TSource>({
             pendingFocusedNodeId.current = null;
         }
     }, [renderedNodes]);
-    // With no extra columns configured, the hierarchy/header cell is the only content in the row, so it
-    // should fill the row's width. Otherwise it keeps its normal, capped width and the extra columns (or an
-    // "Auto fill" one among them) take up the rest. Without this, a wide custom node header (for example a
-    // table of several fields dropped into it) gets squeezed into a narrow fixed column and the rest of the
-    // row is left blank, which is what caused the data to look cramped against the left edge.
+    // Labels are independent tracks. With no labels, the hierarchy track fills the viewport. With labels,
+    // it keeps a stable width while manual tracks remain fixed and Auto Fill tracks share the remainder.
+    const customHeaderTrackCount = renderNodeHeader !== undefined && labels.length === 0 ? 1 : 0;
+    const customHeaderSpan = renderNodeHeader === undefined ? 0 : Math.max(1, labels.length);
     const gridTemplateColumns = [
-        gridColumns.length === 0 ? "minmax(260px, 1fr)" : "minmax(260px, 320px)",
-        ...gridColumns.map(column => {
-            const width = Math.max(1, column.width);
-            return column.flexible === true ? `minmax(${width}px, 1fr)` : `${width}px`;
-        })
+        labels.length === 0 && customHeaderTrackCount === 0 ? "minmax(260px, 1fr)" : "minmax(260px, 320px)",
+        ...labels.map(label =>
+            label.flexible
+                ? `minmax(${Math.max(120, label.width)}px, 1fr)`
+                : `${Math.min(1200, Math.max(40, Number.isFinite(label.width) ? label.width : 150))}px`
+        ),
+        ...(customHeaderTrackCount > 0 ? ["minmax(180px, 1fr)"] : [])
     ].join(" ");
     const gridStyle: TreeGridStyle = { "--advanced-tree-grid-columns": gridTemplateColumns };
     const renderGrid = (body: ReactNode): ReactElement => (
@@ -312,7 +307,9 @@ export function TreeView<TMetadata, TSource>({
             >
                 <div
                     className={`advanced-tree__content${
-                        gridColumns.length === 0 ? " advanced-tree__content--single-column" : ""
+                        labels.length === 0 && customHeaderTrackCount === 0
+                            ? " advanced-tree__content--single-column"
+                            : ""
                     }`}
                     style={gridStyle}
                 >
@@ -325,19 +322,21 @@ export function TreeView<TMetadata, TSource>({
                             >
                                 {hierarchyColumnTitle?.trim() || "Level"}
                             </div>
-                            {gridColumns.map((column, index) => (
+                            {labels.map((label, index) => (
                                 <div
-                                    key={column.id}
-                                    className={`advanced-tree__header-cell advanced-tree__header-cell--${
-                                        column.align ?? "start"
-                                    }`}
+                                    key={label.id}
+                                    className="advanced-tree__header-cell advanced-tree__label-header"
                                     role="columnheader"
                                     aria-colindex={index + 2}
-                                    title={column.title?.trim() || `Column ${index + 1}`}
+                                    title={label.caption}
+                                    style={{ gridColumn: `${index + 2}` }}
                                 >
-                                    {column.title?.trim() || `Column ${index + 1}`}
+                                    {label.caption}
                                 </div>
                             ))}
+                            {customHeaderTrackCount > 0 && (
+                                <div className="advanced-tree__header-cell" aria-hidden="true" />
+                            )}
                         </div>
                     </div>
                     <div
@@ -715,7 +714,9 @@ export function TreeView<TMetadata, TSource>({
                     <TreeGridRow
                         key={node.id}
                         node={node}
-                        columns={gridColumns}
+                        labelCount={labels.length}
+                        customHeaderTrackCount={customHeaderTrackCount}
+                        customHeaderSpan={customHeaderSpan}
                         hierarchyWrapping={hierarchyTextWrapping}
                         searchQuery={query}
                         rowStyle={
@@ -880,8 +881,7 @@ function forEachTreeNode<TMetadata, TSource>(
 
 function filterTree<TMetadata, TSource>(
     roots: ReadonlyArray<TreeNode<TMetadata, TSource>>,
-    query: string,
-    columns: ReadonlyArray<TreeGridColumn<TMetadata, TSource>>
+    query: string
 ): Array<TreeNode<TMetadata, TSource>> {
     const normalized = query.toLocaleLowerCase();
     const ordered: Array<TreeNode<TMetadata, TSource>> = [];
@@ -897,13 +897,7 @@ function filterTree<TMetadata, TSource>(
     const copies = new Map<string, TreeNode<TMetadata, TSource>>();
     for (let i = ordered.length - 1; i >= 0; i--) {
         const node = ordered[i];
-        const ownMatch =
-            node.label.toLocaleLowerCase().includes(normalized) ||
-            columns.some(column => {
-                const rawText = column.getValue(node).toLocaleLowerCase();
-                const formattedText = column.formatValue?.(node).toLocaleLowerCase();
-                return rawText.includes(normalized) || formattedText?.includes(normalized) === true;
-            });
+        const ownMatch = node.label.toLocaleLowerCase().includes(normalized);
         const childIds = node.children.filter(child => included.has(child.id)).map(child => child.id);
         if (!ownMatch && childIds.length === 0) {
             continue;

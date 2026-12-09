@@ -8,7 +8,6 @@ import {
     EditableValue,
     ListActionValue,
     ListAttributeValue,
-    ListExpressionValue,
     ListReferenceValue,
     ListValue,
     ListWidgetValue,
@@ -17,13 +16,22 @@ import {
     WebIcon
 } from "mendix";
 import { ComponentType, CSSProperties, ReactNode } from "react";
-import { Big } from "big.js";
+
+export type HierarchyTextWrappingEnum = "wrap" | "noWrap";
 
 export type HierarchyModeEnum = "association" | "attribute";
 
 export type NodeIdStrategyEnum = "businessAttribute" | "objectGuid";
 
 export type OrphanHandlingEnum = "treatAsRoot" | "error";
+
+export type LabelWidthEnum = "autoFill" | "manual";
+
+export interface LabelsType {
+    caption: string;
+    labelWidth: LabelWidthEnum;
+    size: number;
+}
 
 export type HeaderTypeEnum = "text" | "custom";
 
@@ -33,94 +41,10 @@ export type IconPlacementEnum = "left" | "right" | "none";
 
 export type SelectionModeEnum = "single" | "multiple";
 
-export type HierarchyTextWrappingEnum = "wrap" | "noWrap";
-
-export type ShowContentAsEnum = "attribute" | "dynamicText" | "customContent";
-
-export type WidthEnum = "autoFill" | "manual";
-
-export type AlignmentEnum = "left" | "center" | "right";
-
-export type TextWrappingEnum = "wrap" | "noWrap";
-
-export type FormatTypeEnum = "none" | "integer" | "decimal" | "percentage" | "currency";
-
-export type ConditionOperatorEnum =
-    | "greaterThan"
-    | "lessThan"
-    | "equal"
-    | "notEqual"
-    | "greaterThanOrEqual"
-    | "lessThanOrEqual"
-    | "positive"
-    | "negative"
-    | "zero"
-    | "empty";
-
-export type ConditionalFontWeightEnum = "normal" | "medium" | "bold";
-
-export interface ColumnsType {
-    header?: DynamicValue<string>;
-    showContentAs: ShowContentAsEnum;
-    attribute?: ListAttributeValue<Big | boolean | Date | string>;
-    dynamicText?: ListExpressionValue<string>;
-    content?: ListWidgetValue;
-    width: WidthEnum;
-    size: number;
-    alignment: AlignmentEnum;
-    textWrapping: TextWrappingEnum;
-    formatType: FormatTypeEnum;
-    locale: string;
-    minimumFractionDigits: number;
-    maximumFractionDigits: number;
-    currencyCode: string;
-    useGrouping: boolean;
-    conditionalStyling: boolean;
-    conditionOperator: ConditionOperatorEnum;
-    comparisonValue: string;
-    conditionalTextColor: string;
-    conditionalBackgroundColor: string;
-    conditionalFontWeight: ConditionalFontWeightEnum;
-    showStatusIndicator: boolean;
-    varianceStyling: boolean;
-    positiveTextColor: string;
-    positiveBackgroundColor: string;
-    negativeTextColor: string;
-    negativeBackgroundColor: string;
-    zeroTextColor: string;
-    zeroBackgroundColor: string;
-}
-
-export interface ColumnsPreviewType {
-    header: string;
-    showContentAs: ShowContentAsEnum;
-    attribute: string;
-    dynamicText: string;
-    content: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
-    width: WidthEnum;
+export interface LabelsPreviewType {
+    caption: string;
+    labelWidth: LabelWidthEnum;
     size: number | null;
-    alignment: AlignmentEnum;
-    textWrapping: TextWrappingEnum;
-    formatType: FormatTypeEnum;
-    locale: string;
-    minimumFractionDigits: number | null;
-    maximumFractionDigits: number | null;
-    currencyCode: string;
-    useGrouping: boolean;
-    conditionalStyling: boolean;
-    conditionOperator: ConditionOperatorEnum;
-    comparisonValue: string;
-    conditionalTextColor: string;
-    conditionalBackgroundColor: string;
-    conditionalFontWeight: ConditionalFontWeightEnum;
-    showStatusIndicator: boolean;
-    varianceStyling: boolean;
-    positiveTextColor: string;
-    positiveBackgroundColor: string;
-    negativeTextColor: string;
-    negativeBackgroundColor: string;
-    zeroTextColor: string;
-    zeroBackgroundColor: string;
 }
 
 export interface AdvancedTreeContainerProps {
@@ -130,6 +54,8 @@ export interface AdvancedTreeContainerProps {
     tabIndex?: number;
     dataSource: ListValue;
     labelAttribute?: ListAttributeValue<string>;
+    hierarchyCaption?: DynamicValue<string>;
+    hierarchyTextWrapping: HierarchyTextWrappingEnum;
     hierarchyMode: HierarchyModeEnum;
     parentAssociation?: ListReferenceValue;
     nodeIdStrategy: NodeIdStrategyEnum;
@@ -137,6 +63,7 @@ export interface AdvancedTreeContainerProps {
     parentIdAttribute?: ListAttributeValue<string>;
     orphanHandling: OrphanHandlingEnum;
     rootParentId: string;
+    labels: LabelsType[];
     headerType: HeaderTypeEnum;
     customHeader?: ListWidgetValue;
     expandedContent?: ListWidgetValue;
@@ -167,9 +94,6 @@ export interface AdvancedTreeContainerProps {
     allowDeselection: boolean;
     selectedNodes: SelectionSingleValue | SelectionMultiValue;
     selectedNodeId?: EditableValue<string>;
-    hierarchyCaption?: DynamicValue<string>;
-    hierarchyTextWrapping: HierarchyTextWrappingEnum;
-    columns: ColumnsType[];
 }
 
 export interface AdvancedTreePreviewProps {
@@ -185,6 +109,8 @@ export interface AdvancedTreePreviewProps {
     translate: (text: string) => string;
     dataSource: {} | { caption: string } | { type: string } | null;
     labelAttribute: string;
+    hierarchyCaption: string;
+    hierarchyTextWrapping: HierarchyTextWrappingEnum;
     hierarchyMode: HierarchyModeEnum;
     parentAssociation: string;
     nodeIdStrategy: NodeIdStrategyEnum;
@@ -192,6 +118,7 @@ export interface AdvancedTreePreviewProps {
     parentIdAttribute: string;
     orphanHandling: OrphanHandlingEnum;
     rootParentId: string;
+    labels: LabelsPreviewType[];
     headerType: HeaderTypeEnum;
     customHeader: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
     expandedContent: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
@@ -238,7 +165,4 @@ export interface AdvancedTreePreviewProps {
     allowDeselection: boolean;
     selectedNodes: "Single" | "Multi";
     selectedNodeId: string;
-    hierarchyCaption: string;
-    hierarchyTextWrapping: HierarchyTextWrappingEnum;
-    columns: ColumnsPreviewType[];
 }

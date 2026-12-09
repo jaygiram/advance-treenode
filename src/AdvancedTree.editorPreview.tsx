@@ -1,10 +1,5 @@
 import { CSSProperties, ReactElement } from "react";
 import type { AdvancedTreePreviewProps } from "../typings/AdvancedTreeProps";
-import {
-    CellPresentation,
-    formatNumericValue,
-    getCellPresentation as getPresentation
-} from "./components/TreeView/columnPresentation";
 
 type PreviewGridStyle = CSSProperties & {
     "--advanced-tree-grid-columns": string;
@@ -17,6 +12,7 @@ type PreviewIndentStyle = CSSProperties & {
     "--advanced-tree-indent-size": string;
 };
 type PreviewIcon = NonNullable<AdvancedTreePreviewProps["parentNodeIcon"]>;
+type PreviewLabel = AdvancedTreePreviewProps["labels"][number];
 type PreviewNode = {
     id: string;
     label: string;
@@ -38,107 +34,21 @@ const SAMPLE_NODES: readonly PreviewNode[] = [
     { id: "cooling", label: "Cooling system", level: 2, isParent: true, expanded: false },
     { id: "transmission", label: "Transmission", level: 1, isParent: true, expanded: false }
 ];
-const SAMPLE_NUMBERS = [1, 2, 1, 4, 1, 1];
-const SAMPLE_COSTS = [2480.5, 625.25, 420.5, 78.99, 315, 1435.75];
-const SAMPLE_VARIANCES = [12.4, -3.5, 0, 5.25, -8, 2.1];
-
-type PreviewColumn = AdvancedTreePreviewProps["columns"][number];
-
-function getColumnTitle(column: PreviewColumn, index: number): string {
-    const title = column.header?.trim();
-    return title ? title : `Column ${index + 1}`;
+function getLabelTitle(label: PreviewLabel, index: number): string {
+    return label.caption?.trim() || `Label ${index + 1}`;
 }
 
-function getGridTemplate(columns: readonly PreviewColumn[]): string {
+function getGridTemplate(labels: readonly PreviewLabel[], hasCustomHeader: boolean): string {
+    const hierarchyTrack = labels.length === 0 && !hasCustomHeader ? "minmax(260px, 1fr)" : "minmax(260px, 320px)";
     return [
-        "minmax(260px, 320px)",
-        ...columns.map(column => {
-            if (column.width === "manual") {
-                const size = Math.min(MAX_MANUAL_WIDTH, Math.max(MIN_MANUAL_WIDTH, column.size ?? 150));
-                return `${size}px`;
-            }
-            return `minmax(${AUTO_FILL_MIN_WIDTH}px, 1fr)`;
-        })
+        hierarchyTrack,
+        ...labels.map(label =>
+            label.labelWidth === "manual"
+                ? `${Math.min(MAX_MANUAL_WIDTH, Math.max(MIN_MANUAL_WIDTH, label.size ?? 150))}px`
+                : `minmax(${AUTO_FILL_MIN_WIDTH}px, 1fr)`
+        ),
+        ...(labels.length === 0 && hasCustomHeader ? ["minmax(180px, 1fr)"] : [])
     ].join(" ");
-}
-
-function getAlignmentClass(alignment: PreviewColumn["alignment"]): string {
-    return alignment === "right" ? "end" : alignment === "center" ? "center" : "start";
-}
-
-function getSampleValue(column: PreviewColumn, rowIndex: number): string | number {
-    if (column.showContentAs === "customContent") {
-        return "Configured widget";
-    }
-    if (column.showContentAs === "dynamicText") {
-        return ["ASM-100", "FUEL-210", "PMP-042", "LIN-118", "CLG-014", "TRN-330"][rowIndex];
-    }
-
-    const attribute = (column.attribute ?? "").split(".").pop()?.toLocaleLowerCase() ?? "";
-    if (column.formatType !== "none") {
-        if (attribute.includes("variance") || column.varianceStyling) {
-            return SAMPLE_VARIANCES[rowIndex];
-        }
-        if (attribute.includes("cost") || attribute.includes("price") || column.formatType === "currency") {
-            return SAMPLE_COSTS[rowIndex];
-        }
-        return SAMPLE_NUMBERS[rowIndex];
-    }
-    if (attribute.includes("status")) {
-        return ["In production", "Available", "On order", "Available", "In review", "Available"][rowIndex];
-    }
-    if (attribute.includes("date")) {
-        return ["2026-05-12", "2026-05-14", "2026-05-14", "2026-05-16", "2026-05-20", "2026-05-22"][rowIndex];
-    }
-    if (attribute.includes("quantity") || attribute === "qty") {
-        return SAMPLE_NUMBERS[rowIndex];
-    }
-    if (attribute.includes("cost") || attribute.includes("price")) {
-        return SAMPLE_COSTS[rowIndex].toLocaleString();
-    }
-    return ["ASM-100", "FUEL-210", "PMP-042", "LIN-118", "CLG-014", "TRN-330"][rowIndex];
-}
-
-function getDisplayValue(column: PreviewColumn, value: string | number): string {
-    if (typeof value !== "number" || column.formatType === "none") {
-        return String(value);
-    }
-    return (
-        formatNumericValue(value, {
-            formatType: column.formatType,
-            locale: column.locale || undefined,
-            currencyCode: column.currencyCode || "USD",
-            minimumFractionDigits: column.minimumFractionDigits ?? undefined,
-            maximumFractionDigits: column.maximumFractionDigits ?? undefined,
-            useGrouping: column.useGrouping
-        }) ?? String(value)
-    );
-}
-
-function getCellPresentation(
-    column: PreviewColumn,
-    value: string | number,
-    selected: boolean
-): CellPresentation | undefined {
-    if (selected || typeof value !== "number") {
-        return undefined;
-    }
-    return getPresentation(value, {
-        enabled: column.conditionalStyling,
-        operator: column.conditionOperator,
-        comparisonValue: column.comparisonValue,
-        textColor: column.conditionalTextColor,
-        backgroundColor: column.conditionalBackgroundColor,
-        fontWeight: column.conditionalFontWeight,
-        showStatusIndicator: column.showStatusIndicator,
-        varianceEnabled: column.varianceStyling,
-        positiveTextColor: column.positiveTextColor,
-        positiveBackgroundColor: column.positiveBackgroundColor,
-        negativeTextColor: column.negativeTextColor,
-        negativeBackgroundColor: column.negativeBackgroundColor,
-        zeroTextColor: column.zeroTextColor,
-        zeroBackgroundColor: column.zeroBackgroundColor
-    });
 }
 
 function PreviewIcon({
@@ -234,12 +144,16 @@ function renderToolbar(props: AdvancedTreePreviewProps): ReactElement | null {
 }
 
 export function preview(props: AdvancedTreePreviewProps): ReactElement {
-    const columns = Array.isArray(props.columns) ? props.columns : [];
+    const labels = Array.isArray(props.labels) ? props.labels : [];
     const placement = props.iconPlacement ?? "left";
     const showIcons = props.showIcons ?? true;
+    const hasCustomHeader = props.headerType === "custom";
+    const customHeaderTrackCount = hasCustomHeader && labels.length === 0 ? 1 : 0;
+    const customHeaderSpan = hasCustomHeader ? Math.max(1, labels.length) : 0;
+    const gridTemplate = getGridTemplate(labels, hasCustomHeader);
     const gridStyle: PreviewGridStyle = {
         ...props.styleObject,
-        "--advanced-tree-grid-columns": getGridTemplate(columns),
+        "--advanced-tree-grid-columns": gridTemplate,
         "--advanced-tree-node-icon-size": `${Math.min(48, Math.max(8, props.iconSize ?? 16))}px`,
         "--advanced-tree-icon-spacing": `${Math.min(24, Math.max(0, props.iconSpacing ?? 6))}px`,
         ...(props.iconColor?.trim() ? { "--advanced-tree-icon-color": props.iconColor } : {})
@@ -259,7 +173,7 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
             >
                 <div
                     className="advanced-tree__content"
-                    style={{ "--advanced-tree-grid-columns": getGridTemplate(columns) } as PreviewGridStyle}
+                    style={{ "--advanced-tree-grid-columns": gridTemplate } as PreviewGridStyle}
                 >
                     <div className="advanced-tree__header-group" role="rowgroup">
                         <div className="advanced-tree__header-row" role="row" aria-rowindex={1}>
@@ -270,19 +184,21 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
                             >
                                 {hierarchyCaption}
                             </div>
-                            {columns.map((column, index) => (
+                            {labels.map((label, index) => (
                                 <div
-                                    key={`${getColumnTitle(column, index)}-${index}`}
-                                    className={`advanced-tree__header-cell advanced-tree__header-cell--${getAlignmentClass(
-                                        column.alignment
-                                    )}`}
+                                    key={`${getLabelTitle(label, index)}-${index}`}
+                                    className="advanced-tree__header-cell advanced-tree__label-header"
                                     role="columnheader"
                                     aria-colindex={index + 2}
-                                    title={getColumnTitle(column, index)}
+                                    title={getLabelTitle(label, index)}
+                                    style={{ gridColumn: `${index + 2}` }}
                                 >
-                                    {getColumnTitle(column, index)}
+                                    {getLabelTitle(label, index)}
                                 </div>
                             ))}
+                            {labels.length === 0 && hasCustomHeader && (
+                                <div className="advanced-tree__header-cell" aria-hidden="true" />
+                            )}
                         </div>
                     </div>
                     <div className="advanced-tree__body" role="rowgroup">
@@ -338,7 +254,7 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
                                             className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}
                                             title={node.label}
                                         >
-                                            {props.headerType === "custom" ? "Configured node header" : node.label}
+                                            {node.label}
                                         </span>
                                     </span>
                                     {showIcons &&
@@ -354,47 +270,28 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
                                             <span className="advanced-tree__toggle-placeholder" aria-hidden="true" />
                                         ))}
                                 </div>
-                                {columns.map((column, columnIndex) => {
-                                    const value = getSampleValue(column, rowIndex);
-                                    const presentation = getCellPresentation(column, value, node.selected === true);
-                                    const displayValue = getDisplayValue(column, value);
-                                    const cellStyle: CSSProperties | undefined = presentation
-                                        ? {
-                                              color: presentation.color,
-                                              backgroundColor: presentation.backgroundColor,
-                                              fontWeight: presentation.fontWeight
-                                          }
-                                        : undefined;
-                                    return (
-                                        <div
-                                            key={`${columnIndex}-${node.id}`}
-                                            className={`advanced-tree__cell advanced-tree__cell--${getAlignmentClass(
-                                                column.alignment
-                                            )} advanced-tree__text--${
-                                                column.textWrapping === "noWrap" ? "noWrap" : "wrap"
-                                            }${presentation ? " advanced-tree__cell--conditional" : ""}`}
-                                            style={cellStyle}
-                                            role="gridcell"
-                                            aria-colindex={columnIndex + 2}
-                                            title={displayValue}
-                                        >
-                                            {presentation?.statusColor && (
-                                                <span
-                                                    className="advanced-tree__status-indicator"
-                                                    aria-hidden="true"
-                                                    style={{ color: presentation.statusColor }}
-                                                />
-                                            )}
-                                            {displayValue}
+                                {hasCustomHeader && (
+                                    <div
+                                        className="advanced-tree__custom-header-cell"
+                                        style={{ gridColumn: `2 / span ${customHeaderSpan}` }}
+                                        role="gridcell"
+                                        aria-colindex={2}
+                                        aria-colspan={labels.length || customHeaderTrackCount || 1}
+                                    >
+                                        <div className="advanced-tree__custom-header">
+                                            <span className="advanced-tree__preview-header-widget">
+                                                Configured node header
+                                            </span>
                                         </div>
-                                    );
-                                })}
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>
                 </div>
             </div>
             <div className="advanced-tree__preview-footnote">
+                {labels.length === 0 ? "No labels configured. · " : ""}
                 {hierarchyMode} ·{" "}
                 {props.orphanHandling === "treatAsRoot" ? "missing parents shown as roots" : "orphan errors"}
             </div>

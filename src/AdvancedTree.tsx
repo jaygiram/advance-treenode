@@ -1,10 +1,8 @@
 import { ReactElement, useEffect, useMemo, useState } from "react";
 import type { ListActionValue, ObjectItem } from "mendix";
 import { TreeView } from "./components/TreeView/TreeView";
-import type { TreeGridColumn } from "./components/TreeView/TreeView.types";
-import { formatNumericValue, getCellPresentation } from "./components/TreeView/columnPresentation";
+import type { TreeGridLabel } from "./components/TreeView/TreeView.types";
 import { TreeEngine } from "./core/engine/TreeEngine";
-import type { TreeNode } from "./core/types/TreeNode";
 import {
     adaptFlatDatasource,
     requestFullDataSource,
@@ -14,7 +12,7 @@ import {
     type FlatDatasourceResult,
     type FlatIdentityMapping
 } from "./adapters/mendix/flat";
-import { AdvancedTreeContainerProps, ColumnsType } from "../typings/AdvancedTreeProps";
+import { AdvancedTreeContainerProps, LabelsType } from "../typings/AdvancedTreeProps";
 
 import "./ui/AdvancedTree.css";
 
@@ -116,7 +114,7 @@ function ConfiguredFlatDatasourceTree({
         hierarchyCoverage,
         previousRecords: acceptedSnapshot?.records
     };
-    const gridColumns = useMemo(() => toGridColumns(props.columns), [props.columns]);
+    const gridLabels = useMemo(() => toGridLabels(props.labels ?? []), [props.labels]);
     const result =
         identityMapping.strategy === "businessAttribute"
             ? adaptFlatDatasource({
@@ -218,9 +216,9 @@ function ConfiguredFlatDatasourceTree({
                 <TreeView
                     engine={acceptedSnapshot.engine}
                     layout="grid"
+                    labels={gridLabels}
                     hierarchyColumnTitle={props.hierarchyCaption?.value ?? DEFAULT_HIERARCHY_CAPTION}
                     hierarchyTextWrapping={props.hierarchyTextWrapping === "noWrap" ? "noWrap" : "wrap"}
-                    columns={gridColumns}
                     openNodeWhen={props.showIcons && props.iconPlacement !== "none" ? props.openNodeWhen : "header"}
                     animate={props.animate}
                     showIcons={props.showIcons}
@@ -267,7 +265,7 @@ function ConfiguredFlatDatasourceTree({
                             ? undefined
                             : node => {
                                   const source = node.source;
-                                  return source === undefined ? node.label : customHeader.get(source) ?? node.label;
+                                  return source === undefined ? undefined : customHeader.get(source);
                               }
                     }
                     renderExpandedContent={
@@ -284,89 +282,17 @@ function ConfiguredFlatDatasourceTree({
     );
 }
 
-function toGridColumns(columns: ColumnsType[]): ReadonlyArray<TreeGridColumn<never, ObjectItem>> {
-    return columns.map((column, index): TreeGridColumn<never, ObjectItem> => {
-        const isManualWidth = column.width === "manual";
-        const common = {
-            id: `column-${index}`,
-            title: column.header?.value?.trim() || `Column ${index + 1}`,
-            width: isManualWidth ? Math.max(MIN_MANUAL_WIDTH, column.size) : AUTO_FILL_MIN_WIDTH,
-            flexible: !isManualWidth,
-            align: toGridAlignment(column.alignment),
-            textWrapping: column.textWrapping === "noWrap" ? "noWrap" : "wrap"
-        } as const;
-
-        switch (column.showContentAs) {
-            case "dynamicText":
-                return {
-                    ...common,
-                    getValue: node =>
-                        node.source === undefined ? "" : column.dynamicText?.get(node.source).value ?? ""
-                };
-            case "customContent":
-                return {
-                    ...common,
-                    getValue: () => "",
-                    renderCell: node => (node.source === undefined ? undefined : column.content?.get(node.source))
-                };
-            default: {
-                const numericAttribute =
-                    column.attribute?.type === "Integer" ||
-                    column.attribute?.type === "Long" ||
-                    column.attribute?.type === "Decimal";
-                const getAttribute = (
-                    node: TreeNode<never, ObjectItem>
-                ): ReturnType<NonNullable<ColumnsType["attribute"]>["get"]> | undefined =>
-                    node.source === undefined || column.attribute === undefined
-                        ? undefined
-                        : column.attribute.get(node.source);
-                return {
-                    ...common,
-                    getValue: node => getAttribute(node)?.displayValue ?? "",
-                    formatValue: node => {
-                        const attributeValue = getAttribute(node);
-                        if (attributeValue === undefined || !numericAttribute || column.formatType === "none") {
-                            return attributeValue?.displayValue ?? "";
-                        }
-                        if (attributeValue.status !== "available") {
-                            return attributeValue.displayValue ?? "";
-                        }
-                        const formatted = formatNumericValue(attributeValue.value, column);
-                        return (
-                            formatted ?? (attributeValue.value === undefined ? "" : attributeValue.displayValue ?? "")
-                        );
-                    },
-                    getCellPresentation: node => {
-                        const attributeValue = getAttribute(node);
-                        if (attributeValue?.status !== "available") {
-                            return undefined;
-                        }
-                        const rawValue = attributeValue.value;
-                        return getCellPresentation(rawValue, {
-                            enabled: column.conditionalStyling,
-                            operator: column.conditionOperator,
-                            comparisonValue: column.comparisonValue,
-                            textColor: column.conditionalTextColor,
-                            backgroundColor: column.conditionalBackgroundColor,
-                            fontWeight: column.conditionalFontWeight,
-                            showStatusIndicator: column.showStatusIndicator,
-                            varianceEnabled: column.varianceStyling,
-                            positiveTextColor: column.positiveTextColor,
-                            positiveBackgroundColor: column.positiveBackgroundColor,
-                            negativeTextColor: column.negativeTextColor,
-                            negativeBackgroundColor: column.negativeBackgroundColor,
-                            zeroTextColor: column.zeroTextColor,
-                            zeroBackgroundColor: column.zeroBackgroundColor
-                        });
-                    }
-                };
-            }
-        }
+function toGridLabels(labels: readonly LabelsType[]): readonly TreeGridLabel[] {
+    return labels.map((label, index) => {
+        const flexible = label.labelWidth !== "manual";
+        const configuredWidth = Number.isFinite(label.size) ? label.size : 150;
+        return {
+            id: `label-${index}`,
+            caption: label.caption?.trim() || `Label ${index + 1}`,
+            width: flexible ? AUTO_FILL_MIN_WIDTH : Math.min(1200, Math.max(MIN_MANUAL_WIDTH, configuredWidth)),
+            flexible
+        };
     });
-}
-
-function toGridAlignment(alignment: ColumnsType["alignment"]): "start" | "center" | "end" {
-    return alignment === "right" ? "end" : alignment === "center" ? "center" : "start";
 }
 
 function getNormalizedSnapshotKey(records: SnapshotRecords, hasExpandedContent: boolean): string {

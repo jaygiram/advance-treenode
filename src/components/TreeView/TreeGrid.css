@@ -28,7 +28,7 @@
     min-width: max-content;
 }
 
-/* With no extra columns configured, the hierarchy/header cell carries the whole row (for example a
+/* With no labels configured, the hierarchy/header cell carries the whole row (for example a
    custom node header). Force the row to the viewport's width instead of shrink-wrapping to the header
    content's own natural size, so that content stretches across the row instead of being squeezed into a
    narrow column with blank space left over to its right. */
@@ -73,27 +73,23 @@
 }
 
 .advanced-tree__header-cell,
-.advanced-tree__cell,
 .advanced-tree__hierarchy-cell {
     box-sizing: border-box;
     min-width: 0;
     padding-inline: 0.625rem;
 }
 
-.advanced-tree__header-cell,
-.advanced-tree__cell {
+.advanced-tree__header-cell {
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.advanced-tree__cell.advanced-tree__text--noWrap,
 .advanced-tree__custom-header.advanced-tree__text--noWrap {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.advanced-tree__cell.advanced-tree__text--wrap,
 .advanced-tree__custom-header.advanced-tree__text--wrap {
     overflow-wrap: anywhere;
     white-space: normal;
@@ -108,40 +104,25 @@
     white-space: normal;
 }
 
+.advanced-tree__label-header {
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.advanced-tree__custom-header-cell {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding-inline: 0.625rem;
+    overflow: visible;
+}
+
 .advanced-tree__hierarchy-header {
     position: sticky;
     z-index: 7;
     left: 0;
     background: var(--advanced-tree-header-background);
     box-shadow: 1px 0 var(--advanced-tree-border-color);
-}
-
-.advanced-tree__header-cell--center,
-.advanced-tree__cell--center {
-    justify-content: center;
-    text-align: center;
-}
-
-.advanced-tree__header-cell--end,
-.advanced-tree__cell--end {
-    justify-content: flex-end;
-    text-align: end;
-}
-
-.advanced-tree__status-indicator {
-    display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
-    margin-inline-end: 0.4em;
-    border-radius: 50%;
-    background: currentColor;
-    vertical-align: 0.05em;
-}
-
-.advanced-tree__node-header-cell {
-    display: flex;
-    align-items: center;
-    white-space: normal;
 }
 
 .advanced-tree__custom-header {
@@ -486,11 +467,4 @@
 .advanced-tree__toolbar button:hover:not(:disabled),
 .advanced-tree-view__toolbar button:hover:not(:disabled) {
     background: var(--advanced-tree-hover-background, var(--advanced-tree-hover-surface));
-}
-
-.advanced-tree__cell mark {
-    padding: 0;
-    border-radius: 0.125rem;
-    background: color-mix(in srgb, var(--advanced-tree-warning-color) 30%, transparent);
-    color: inherit;
 }

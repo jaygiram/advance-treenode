@@ -104,7 +104,7 @@ describe("TreeView selection and events", () => {
             { id: "other", parentId: "root", label: "Other branch" },
             { id: "elsewhere", parentId: null, label: "Elsewhere" }
         ]);
-        const tree = mountTree(engine, { layout: "grid", columns: [], animate: false });
+        const tree = mountTree(engine, { layout: "grid", animate: false });
         const search = tree.container.querySelector('input[aria-label="Search tree nodes"]');
         assert.ok(search instanceof dom.window.HTMLInputElement);
         act(() => engine.setSearchQuery(" needle "));
@@ -126,7 +126,7 @@ describe("TreeView selection and events", () => {
             { id: "other", parentId: "root", label: "Wheels" }
         ]);
         engine.selectNode("other");
-        const tree = mountTree(engine, { layout: "grid", columns: [], animate: false });
+        const tree = mountTree(engine, { layout: "grid", animate: false });
 
         try {
             act(() => engine.setSearchQuery("PAINT"));
@@ -144,29 +144,6 @@ describe("TreeView selection and events", () => {
             act(() => engine.setSearchQuery(""));
             assert.ok(getRow(tree.container, "other"));
             assert.equal(engine.isSelected("other"), true);
-        } finally {
-            unmountTree(tree);
-        }
-    });
-
-    it("searches and highlights the formatted value shown in a column", () => {
-        const engine = createEngine([{ id: "root", parentId: null, label: "Revenue" }]);
-        const tree = mountTree(engine, {
-            layout: "grid",
-            columns: [
-                {
-                    id: "amount",
-                    title: "Rate",
-                    width: 120,
-                    getValue: () => "0.125",
-                    formatValue: () => "12.5%"
-                }
-            ]
-        });
-        try {
-            act(() => engine.setSearchQuery("12.5%"));
-            assert.ok(tree.container.querySelector('[data-tree-node-id="root"]'));
-            assert.equal(tree.container.querySelector('[data-tree-node-id="root"] mark')?.textContent, "12.5%");
         } finally {
             unmountTree(tree);
         }
@@ -677,37 +654,6 @@ describe("TreeView grid layout", () => {
         }
     });
 
-    it("keeps custom grid content on the non-virtualized layout path", () => {
-        const records = Array.from({ length: 350 }, (_, index) => ({
-            id: `custom-${index}`,
-            parentId: index === 0 ? null : "custom-0",
-            label: `Custom ${index}`
-        }));
-        const engine = createEngine(records);
-        act(() => engine.expandAll());
-        const tree = mountTree(engine, {
-            layout: "grid",
-            showToolbar: false,
-            columns: [
-                {
-                    id: "custom",
-                    title: "Custom content",
-                    width: 180,
-                    getValue: (node: { label: string }) => node.label,
-                    renderCell: (node: { label: string }) => createElement("span", null, node.label)
-                }
-            ]
-        });
-
-        try {
-            assert.equal(tree.container.querySelectorAll(".advanced-tree__row").length, 350);
-            assert.equal(tree.container.querySelector(".advanced-tree__row--virtual"), null);
-            assert.equal(tree.container.querySelectorAll(".advanced-tree__cell span").length, 350);
-        } finally {
-            unmountTree(tree);
-        }
-    });
-
     it("notifies Collapse All with collapsed node snapshots without repeating subtree copies", () => {
         const engine = createEngine([
             { id: "root", parentId: null, label: "Root" },
@@ -780,7 +726,6 @@ describe("TreeView grid layout", () => {
         });
         const tree = mountTree(engine, {
             layout: "grid",
-            columns: [{ id: "label", title: "Label", width: 240, getValue: (node: { label: string }) => node.label }],
             openNodeWhen: "header",
             renderNodeHeader: () => createElement("button", { type: "button" }, "Header action"),
             renderExpandedContent: (node: { id: string }) =>
@@ -840,7 +785,7 @@ describe("TreeView grid layout", () => {
         }
     });
 
-    it("keeps hierarchy indentation in the first cell and shares column tracks across rows", () => {
+    it("keeps hierarchy indentation in the first cell and shares label tracks across rows", () => {
         const engine = createEngine([
             { id: "root", parentId: null, label: "Root", expanded: true },
             { id: "branch", parentId: "root", label: "Branch", expanded: true },
@@ -850,17 +795,17 @@ describe("TreeView grid layout", () => {
                 label: "A long label that should remain in one truncated grid cell"
             }
         ]);
-        const columns = [
-            { id: "node-id", title: "Node ID", width: 160, getValue: (node: { id: string }) => node.id },
+        const labels = [
+            { id: "node-id", caption: "Node ID", width: 120, flexible: true },
             {
                 id: "parent-id",
-                title: "Parent ID",
+                caption: "Parent ID",
                 width: 160,
-                getValue: (node: { parentId: string | null }) => node.parentId ?? "-"
+                flexible: false
             },
-            { id: "label", title: "Label", width: 320, getValue: (node: { label: string }) => node.label }
+            { id: "label", caption: "Description", width: 120, flexible: true }
         ];
-        const tree = mountTree(engine, { layout: "grid", columns });
+        const tree = mountTree(engine, { layout: "grid", labels });
 
         try {
             const grid = tree.container.querySelector('[role="treegrid"]');
@@ -870,22 +815,22 @@ describe("TreeView grid layout", () => {
             assert.ok(content instanceof dom.window.HTMLElement);
             assert.equal(
                 content.style.getPropertyValue("--advanced-tree-grid-columns"),
-                "minmax(260px, 320px) 160px 160px 320px"
+                "minmax(260px, 320px) minmax(120px, 1fr) 160px minmax(120px, 1fr)"
             );
 
             const headers = grid.querySelectorAll('[role="columnheader"]');
+            assert.deepEqual(
+                Array.from(headers, header => header.textContent),
+                ["Level", "Node ID", "Parent ID", "Description"]
+            );
             const deepRow = getRow(tree.container, "deep");
             const cells = deepRow.querySelectorAll('[role="gridcell"]');
-            assert.equal(headers.length, cells.length);
+            assert.equal(headers.length, 4);
+            assert.equal(cells.length, 1);
             assert.equal(deepRow.getAttribute("aria-level"), "3");
             const indentation = deepRow.querySelector(".advanced-tree__indentation");
             assert.ok(indentation instanceof dom.window.HTMLElement);
             assert.equal(indentation.style.getPropertyValue("--advanced-tree-indent-level"), "2");
-            assert.equal(
-                deepRow.querySelector('[aria-colindex="4"]')?.getAttribute("title"),
-                "A long label that should remain in one truncated grid cell"
-            );
-            assert.equal(deepRow.querySelector('[aria-colindex="2"] .advanced-tree__indentation'), null);
             assert.equal(indentation.children.length, 0);
 
             click(getToggle(tree.container, "root"));
@@ -907,13 +852,13 @@ describe("TreeView grid layout", () => {
     });
 });
 
-describe("TreeView configurable grid columns", () => {
+describe("TreeView header-only grid labels", () => {
     const records: FlatTreeRecord[] = [
         { id: "root", parentId: null, label: "Battery", expanded: true },
         { id: "child", parentId: "root", label: "Cell" }
     ];
 
-    it("shows the node label in the hierarchy cell when no label column is configured", () => {
+    it("shows the node label in the hierarchy cell when no labels are configured", () => {
         const tree = mountTree(createEngine(records), { layout: "grid" });
 
         try {
@@ -925,100 +870,51 @@ describe("TreeView configurable grid columns", () => {
         }
     });
 
-    it("renders custom cell content without overriding its accessible name", () => {
-        const columns = [
-            {
-                id: "column-0",
-                title: "Actions",
-                width: 120,
-                getValue: () => "",
-                renderCell: (node: { id: string }) => createElement("button", { type: "button" }, `Open ${node.id}`)
-            }
-        ];
-        const tree = mountTree(createEngine(records), { layout: "grid", columns });
+    it("renders header-only labels in order and keeps custom header widgets in one spanning data region", () => {
+        for (const count of [1, 3, 8, 13]) {
+            const labels = Array.from({ length: count }, (_, index) => ({
+                id: `label-${index}`,
+                caption: `Header ${index + 1}`,
+                width: index === 1 ? 220 : 120,
+                flexible: index !== 1
+            }));
+            const tree = mountTree(createEngine(records), {
+                layout: "grid",
+                hierarchyColumnTitle: "TREE / LEVEL",
+                labels,
+                renderNodeHeader: () =>
+                    createElement("span", { className: "custom-header-value" }, "Configured widget value")
+            });
 
-        try {
-            const cell = getRow(tree.container, "root").querySelector('[aria-colindex="2"]');
-            assert.equal(cell?.querySelector("button")?.textContent, "Open root");
-            assert.equal(cell?.getAttribute("aria-label"), null);
-            assert.equal(cell?.getAttribute("title"), null);
-        } finally {
-            unmountTree(tree);
-        }
-    });
+            try {
+                const headers = Array.from(tree.container.querySelectorAll('[role="columnheader"]'));
+                assert.deepEqual(
+                    headers.map(header => header.textContent),
+                    ["TREE / LEVEL", ...labels.map(label => label.caption)]
+                );
+                assert.equal(headers.length, count + 1);
+                assert.equal(headers[1].getAttribute("style"), "grid-column: 2;");
 
-    it("does not let conditional cell colors override selected row styling", () => {
-        const engine = createEngine([
-            { id: "root", parentId: null, label: "Root", expanded: true },
-            { id: "child", parentId: "root", label: "Child" }
-        ]);
-        engine.selectNode("root");
-        const tree = mountTree(engine, {
-            layout: "grid",
-            columns: [
-                {
-                    id: "status",
-                    title: "Status",
-                    width: 120,
-                    getValue: () => "Active",
-                    getCellPresentation: () => ({ color: "red", backgroundColor: "pink" })
+                const content = tree.container.querySelector(".advanced-tree__content");
+                assert.ok(content instanceof dom.window.HTMLElement);
+                const gridTemplate = content.style.getPropertyValue("--advanced-tree-grid-columns");
+                if (count > 1) {
+                    assert.match(gridTemplate, /220px/);
                 }
-            ]
-        });
-        try {
-            const selectedCell = getRow(tree.container, "root").querySelector('[aria-colindex="2"]') as HTMLElement;
-            const normalCell = getRow(tree.container, "child").querySelector('[aria-colindex="2"]') as HTMLElement;
-            assert.equal(selectedCell.classList.contains("advanced-tree__cell--conditional"), false);
-            assert.equal(selectedCell.style.backgroundColor, "");
-            assert.equal(normalCell.classList.contains("advanced-tree__cell--conditional"), true);
-            assert.equal(normalCell.style.backgroundColor, "pink");
-        } finally {
-            unmountTree(tree);
-        }
-    });
+                assert.match(gridTemplate, /minmax\(120px, 1fr\)/);
 
-    it("keeps plain text cells labelled and titled", () => {
-        const columns = [
-            { id: "column-0", title: "Part", width: 120, getValue: (node: { id: string }) => `P-${node.id}` }
-        ];
-        const tree = mountTree(createEngine(records), { layout: "grid", columns });
-
-        try {
-            const cell = getRow(tree.container, "root").querySelector('[aria-colindex="2"]');
-            assert.equal(cell?.textContent, "P-root");
-            assert.equal(cell?.getAttribute("aria-label"), "Part: P-root");
-            assert.equal(cell?.getAttribute("title"), "P-root");
-        } finally {
-            unmountTree(tree);
-        }
-    });
-
-    it("uses safe caption fallbacks and applies wrapping modes to matching cells", () => {
-        const tree = mountTree(createEngine(records), {
-            layout: "grid",
-            columns: [
-                { id: "wrapped", title: "  ", width: 120, getValue: () => "A long value", textWrapping: "wrap" },
-                { id: "fixed", title: "Code", width: 90, getValue: () => "A long code", textWrapping: "noWrap" }
-            ]
-        });
-
-        try {
-            const headers = [...tree.container.querySelectorAll('[role="columnheader"]')];
-            assert.deepEqual(
-                headers.map(header => header.textContent),
-                ["Level", "Column 1", "Code"]
-            );
-            const row = getRow(tree.container, "root");
-            assert.equal(
-                row.querySelector('[aria-colindex="2"]')?.classList.contains("advanced-tree__text--wrap"),
-                true
-            );
-            assert.equal(
-                row.querySelector('[aria-colindex="3"]')?.classList.contains("advanced-tree__text--noWrap"),
-                true
-            );
-        } finally {
-            unmountTree(tree);
+                const row = getRow(tree.container, "root");
+                const hierarchyCell = row.querySelector(".advanced-tree__hierarchy-cell");
+                const customHeaderCells = row.querySelectorAll(".advanced-tree__custom-header-cell");
+                assert.ok(hierarchyCell?.textContent?.includes("Battery"));
+                assert.equal(customHeaderCells.length, 1);
+                assert.equal(customHeaderCells[0].getAttribute("style"), `grid-column: 2 / span ${count};`);
+                assert.equal(customHeaderCells[0].textContent, "Configured widget value");
+                assert.equal(row.querySelectorAll(".advanced-tree__cell").length, 0);
+                assert.equal(row.querySelectorAll('[data-advanced-tree-node-header="true"]').length, 1);
+            } finally {
+                unmountTree(tree);
+            }
         }
     });
 
@@ -1040,50 +936,29 @@ describe("TreeView configurable grid columns", () => {
         }
     });
 
-    it("lets flexible columns share remaining space while fixed columns keep their width", () => {
-        const columns = [
-            { id: "a", title: "A", width: 120, flexible: true, getValue: () => "" },
-            { id: "b", title: "B", width: 90, getValue: () => "" }
-        ];
-        const tree = mountTree(createEngine(records), { layout: "grid", columns });
-
-        try {
-            const content = tree.container.querySelector(".advanced-tree__content");
-            assert.ok(content instanceof dom.window.HTMLElement);
-            assert.equal(
-                content.style.getPropertyValue("--advanced-tree-grid-columns"),
-                "minmax(260px, 320px) minmax(120px, 1fr) 90px"
-            );
-        } finally {
-            unmountTree(tree);
-        }
-    });
-
-    it("lets the hierarchy column fill the row when there are no extra columns, instead of capping it", () => {
-        const withoutColumns = mountTree(createEngine(records), { layout: "grid" });
-        const withColumns = mountTree(createEngine(records), {
+    it("fills the hierarchy track only when there are no labels", () => {
+        const withoutLabels = mountTree(createEngine(records), { layout: "grid" });
+        const withLabels = mountTree(createEngine(records), {
             layout: "grid",
-            columns: [{ id: "a", title: "A", width: 120, getValue: () => "" }]
+            labels: [{ id: "a", caption: "Part ID", width: 120, flexible: true }]
         });
 
         try {
-            const soloContent = withoutColumns.container.querySelector(".advanced-tree__content");
+            const soloContent = withoutLabels.container.querySelector(".advanced-tree__content");
             assert.ok(soloContent instanceof dom.window.HTMLElement);
             assert.equal(soloContent.style.getPropertyValue("--advanced-tree-grid-columns"), "minmax(260px, 1fr)");
             assert.ok(soloContent.classList.contains("advanced-tree__content--single-column"));
 
-            // Once there is at least one real column, the hierarchy column goes back to its normal capped
-            // width, same as before this change, and the extra column takes the rest of the row.
-            const multiContent = withColumns.container.querySelector(".advanced-tree__content");
+            const multiContent = withLabels.container.querySelector(".advanced-tree__content");
             assert.ok(multiContent instanceof dom.window.HTMLElement);
             assert.equal(
                 multiContent.style.getPropertyValue("--advanced-tree-grid-columns"),
-                "minmax(260px, 320px) 120px"
+                "minmax(260px, 320px) minmax(120px, 1fr)"
             );
             assert.equal(multiContent.classList.contains("advanced-tree__content--single-column"), false);
         } finally {
-            unmountTree(withoutColumns);
-            unmountTree(withColumns);
+            unmountTree(withoutLabels);
+            unmountTree(withLabels);
         }
     });
 });

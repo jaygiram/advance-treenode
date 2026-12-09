@@ -46,8 +46,8 @@ describe("Advanced Tree grid CSS contracts", () => {
     it("keeps the shared grid horizontally scrollable and offers explicit wrapping modes", () => {
         const css = getCssRoot("src/components/TreeView/TreeGrid.css");
         const viewport = findRule(css, ".advanced-tree__viewport", "overflow");
-        const noWrap = findRule(css, ".advanced-tree__cell.advanced-tree__text--noWrap", "text-overflow");
-        const wrap = findRule(css, ".advanced-tree__cell.advanced-tree__text--wrap", "white-space");
+        const noWrap = findRule(css, ".advanced-tree__custom-header.advanced-tree__text--noWrap", "text-overflow");
+        const wrap = findRule(css, ".advanced-tree__custom-header.advanced-tree__text--wrap", "white-space");
         assert.equal(getValue(viewport, "overflow"), "auto");
         assert.equal(getValue(noWrap, "text-overflow"), "ellipsis");
         assert.equal(getValue(wrap, "white-space"), "normal");

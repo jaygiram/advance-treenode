@@ -14,14 +14,6 @@ type Property = {
     key: string;
     caption: string;
     description?: string;
-    objectHeaders?: string[]; // used for customizing object grids
-    objects?: ObjectProperties[];
-    properties?: Properties[];
-};
-
-type ObjectProperties = {
-    properties: PropertyGroup[];
-    captions?: string[]; // used for customizing object grids
 };
 
 export type Problem = {
@@ -146,107 +138,6 @@ export function getProperties(
         .filter(group => values.showIcons || group.caption !== "Icon Appearance")
         .map(group => ({
             ...group,
-            properties: group.properties
-                ?.filter(property => !hidden.has(property.key))
-                .map(property =>
-                    property.key === "columns"
-                        ? {
-                              ...property,
-                              objects: property.objects?.map((object, index) => ({
-                                  ...object,
-                                  properties: filterColumnProperties(object.properties, values.columns[index])
-                              }))
-                          }
-                        : property
-                )
-        }));
-}
-
-function filterColumnProperties(
-    groups: PropertyGroup[],
-    column: AdvancedTreePreviewProps["columns"][number] | undefined
-): PropertyGroup[] {
-    if (column === undefined) {
-        return groups;
-    }
-
-    const hidden = new Set<string>(["attribute", "dynamicText", "content"]);
-    const isAttributeColumn = column.showContentAs === "attribute" && column.attribute !== "";
-    hidden.delete(column.showContentAs === "customContent" ? "content" : column.showContentAs);
-    if (column.width !== "manual") {
-        hidden.add("size");
-    }
-    if (!isAttributeColumn) {
-        hidden.add("formatType");
-        hidden.add("locale");
-        hidden.add("minimumFractionDigits");
-        hidden.add("maximumFractionDigits");
-        hidden.add("currencyCode");
-        hidden.add("useGrouping");
-        hidden.add("conditionalStyling");
-        hidden.add("conditionOperator");
-        hidden.add("comparisonValue");
-        hidden.add("conditionalTextColor");
-        hidden.add("conditionalBackgroundColor");
-        hidden.add("conditionalFontWeight");
-        hidden.add("showStatusIndicator");
-        hidden.add("varianceStyling");
-        hidden.add("positiveTextColor");
-        hidden.add("positiveBackgroundColor");
-        hidden.add("negativeTextColor");
-        hidden.add("negativeBackgroundColor");
-        hidden.add("zeroTextColor");
-        hidden.add("zeroBackgroundColor");
-    } else {
-        if (column.formatType === "none") {
-            ["locale", "minimumFractionDigits", "maximumFractionDigits", "currencyCode", "useGrouping"].forEach(key =>
-                hidden.add(key)
-            );
-        } else if (column.formatType === "integer") {
-            hidden.add("minimumFractionDigits");
-            hidden.add("maximumFractionDigits");
-        } else if (column.formatType !== "currency") {
-            hidden.add("currencyCode");
-        }
-        if (!column.conditionalStyling) {
-            [
-                "conditionOperator",
-                "comparisonValue",
-                "conditionalTextColor",
-                "conditionalBackgroundColor",
-                "conditionalFontWeight"
-            ].forEach(key => hidden.add(key));
-        }
-        if (["positive", "negative", "zero", "empty"].includes(column.conditionOperator)) {
-            hidden.add("comparisonValue");
-        }
-        if (!column.varianceStyling) {
-            [
-                "positiveTextColor",
-                "positiveBackgroundColor",
-                "negativeTextColor",
-                "negativeBackgroundColor",
-                "zeroTextColor",
-                "zeroBackgroundColor"
-            ].forEach(key => hidden.add(key));
-        }
-        if (!column.conditionalStyling && !column.varianceStyling) {
-            hidden.add("showStatusIndicator");
-        }
-    }
-
-    return groups
-        .filter(group => {
-            if (group.caption === "Number Formatting") {
-                return isAttributeColumn;
-            }
-            if (group.caption === "Conditional Styling") {
-                return isAttributeColumn;
-            }
-            return true;
-        })
-        .map(group => ({
-            ...group,
             properties: group.properties?.filter(property => !hidden.has(property.key))
         }));
 }
@@ -304,20 +195,11 @@ export function check(values: AdvancedTreePreviewProps): Problem[] {
         }
     }
 
-    values.columns.forEach((column, index) => {
-        if (column.showContentAs === "attribute" && !column.attribute) {
-            problems.push({
-                property: `columns/${index}/attribute`,
-                severity: "error",
-                message: `Column ${index + 1}: select an attribute, or change what the column shows.`
-            });
-        }
-    });
-
     return problems;
 }
 
 export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolean, _version: number[]): PreviewProps {
+    const labels = Array.isArray(values.labels) ? values.labels : [];
     const headerPreview: PreviewProps =
         values.headerType === "custom"
             ? {
@@ -332,37 +214,48 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
                   fontSize: 12
               };
 
-    // The Columns property has no drop zone of its own (each column's content is picked from a list, not
-    // dropped onto the canvas), so without this it is invisible in the Studio Pro preview: it would look
-    // identical whether 14 columns were configured or none at all. Showing their captions here lets the
-    // modeler confirm at design time that columns are actually configured, instead of only finding out by
-    // running the page.
-    const columnsPreview: PreviewProps =
-        values.columns.length === 0
-            ? {
-                  type: "Text",
-                  content: "No columns configured — only the tree column will be shown.",
-                  fontSize: 12,
-                  italic: true
-              }
-            : {
-                  type: "RowLayout",
-                  columnSize: "grow",
-                  children: values.columns.map((column, index) => ({
-                      type: "Container",
+    const labelsPreview: PreviewProps = {
+        type: "RowLayout",
+        columnSize: "grow",
+        children: [
+            {
+                type: "Container",
+                borders: true,
+                padding: 4,
+                grow: 2,
+                children: [{ type: "Text", content: "TREE / LEVEL", bold: true, fontSize: 11 }]
+            },
+            ...(labels.length === 0
+                ? [
+                      {
+                          type: "Container" as const,
+                          borders: true,
+                          padding: 4,
+                          grow: 1,
+                          children: [{ type: "Text" as const, content: "No labels configured.", fontSize: 11 }]
+                      }
+                  ]
+                : labels.map((label, index) => ({
+                      type: "Container" as const,
                       borders: true,
                       padding: 4,
+                      grow: label.labelWidth === "manual" ? 0 : 1,
                       children: [
                           {
-                              type: "Text",
-                              content: column.header.trim() === "" ? `Column ${index + 1}` : column.header,
+                              type: "Text" as const,
+                              content: label.caption.trim() || `Label ${index + 1}`,
                               bold: true,
                               fontSize: 11
                           },
-                          { type: "Text", content: describeColumnContent(column), fontSize: 11 }
+                          {
+                              type: "Text" as const,
+                              content: label.labelWidth === "manual" ? `Manual · ${label.size ?? 150}px` : "Auto fill",
+                              fontSize: 10
+                          }
                       ]
-                  }))
-              };
+                  })))
+        ]
+    };
 
     return {
         type: "Datasource",
@@ -372,10 +265,10 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
             borders: true,
             padding: 8,
             children: [
+                { type: "Text", content: "Labels", bold: true },
+                labelsPreview,
                 { type: "Text", content: "Custom node header", bold: true },
                 headerPreview,
-                { type: "Text", content: "Columns", bold: true },
-                columnsPreview,
                 { type: "Text", content: "Expanded node content", bold: true },
                 {
                     type: "DropZone",
@@ -386,17 +279,6 @@ export function getPreview(values: AdvancedTreePreviewProps, _isDarkMode: boolea
             ]
         }
     };
-}
-
-function describeColumnContent(column: AdvancedTreePreviewProps["columns"][number]): string {
-    switch (column.showContentAs) {
-        case "dynamicText":
-            return column.dynamicText.trim() === "" ? "Dynamic text (not set)" : "Dynamic text";
-        case "customContent":
-            return column.content.widgetCount === 0 ? "Custom content (empty)" : "Custom content";
-        default:
-            return column.attribute.trim() === "" ? "Attribute (not set)" : column.attribute;
-    }
 }
 
 // export function getCustomCaption(values: AdvancedTreePreviewProps, platform: Platform): string {

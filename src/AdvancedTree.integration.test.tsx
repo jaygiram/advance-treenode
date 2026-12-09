@@ -111,7 +111,6 @@ function createProps(overrides: Partial<AdvancedTreeContainerProps> = {}): Advan
         selectedNodes: { type: "Single", selection: undefined, setSelection: () => undefined },
         selectedNodeId: { status: "available", readOnly: false, value: undefined, setValue: () => undefined },
         hierarchyCaption: { value: "Assembly" },
-        columns: [],
         ...overrides
     };
     return props as unknown as AdvancedTreeContainerProps;
@@ -137,6 +136,46 @@ function getRow(container: HTMLElement, id: string): HTMLElement {
 }
 
 describe("Advanced Tree Mendix selection and actions", () => {
+    it("renders static Labels beside the tree header and preserves one custom-header widget region per node", () => {
+        const tree = mount(
+            createProps({
+                headerType: "custom",
+                startExpanded: true,
+                initialExpandDepth: 1,
+                labels: [
+                    { caption: "Part ID", labelWidth: "autoFill", size: 150 },
+                    { caption: "Description", labelWidth: "manual", size: 240 }
+                ],
+                customHeader: {
+                    get: (item: ObjectItem) =>
+                        createElement("span", { className: "custom-header-value" }, `Header ${item.id}`)
+                } as unknown as AdvancedTreeContainerProps["customHeader"]
+            })
+        );
+
+        try {
+            const headers = Array.from(tree.container.querySelectorAll('[role="columnheader"]'));
+            assert.deepEqual(
+                headers.map(header => header.textContent),
+                ["Assembly", "Part ID", "Description"]
+            );
+            assert.equal(tree.container.querySelectorAll(".advanced-tree__custom-header-cell").length, 2);
+            assert.equal(tree.container.querySelectorAll(".custom-header-value").length, 2);
+            const parentRow = getRow(tree.container, parent.id);
+            assert.equal(
+                parentRow.querySelector(".advanced-tree__hierarchy-cell")?.textContent?.includes("Assembly"),
+                true
+            );
+            assert.equal(parentRow.querySelectorAll(".advanced-tree__cell").length, 0);
+            assert.equal(
+                parentRow.querySelector(".advanced-tree__custom-header-cell")?.getAttribute("aria-colspan"),
+                "2"
+            );
+        } finally {
+            unmount(tree);
+        }
+    });
+
     it("requests the full list and builds the hierarchy when Mendix publishes the completed datasource", () => {
         const limitChanges: Array<number | undefined> = [];
         const baseDatasource = createProps().dataSource;

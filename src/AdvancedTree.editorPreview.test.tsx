@@ -4,7 +4,8 @@ import { after, before, describe, it } from "node:test";
 import { act, createElement } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { JSDOM } from "jsdom";
-import type { AdvancedTreePreviewProps, ColumnsPreviewType } from "../typings/AdvancedTreeProps";
+import type { AdvancedTreePreviewProps, LabelsPreviewType } from "../typings/AdvancedTreeProps";
+import { getPreview } from "./AdvancedTree.editorConfig";
 import { preview } from "./AdvancedTree.editorPreview";
 
 let dom: JSDOM;
@@ -48,37 +49,11 @@ interface MountedPreview {
     root: Root;
 }
 
-function createColumn(overrides: Partial<ColumnsPreviewType> = {}): ColumnsPreviewType {
+function createLabel(overrides: Partial<LabelsPreviewType> = {}): LabelsPreviewType {
     return {
-        header: "Part number",
-        showContentAs: "attribute",
-        attribute: "Inventory.Part.PartNumber",
-        dynamicText: "",
-        content: { widgetCount: 0, renderer: () => null },
-        width: "manual",
-        size: 190,
-        alignment: "left",
-        textWrapping: "wrap",
-        formatType: "none",
-        locale: "en-US",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-        currencyCode: "USD",
-        useGrouping: true,
-        conditionalStyling: false,
-        conditionOperator: "positive",
-        comparisonValue: "0",
-        conditionalTextColor: "",
-        conditionalBackgroundColor: "",
-        conditionalFontWeight: "normal",
-        showStatusIndicator: false,
-        varianceStyling: false,
-        positiveTextColor: "",
-        positiveBackgroundColor: "",
-        negativeTextColor: "",
-        negativeBackgroundColor: "",
-        zeroTextColor: "",
-        zeroBackgroundColor: "",
+        caption: "Part ID",
+        labelWidth: "autoFill",
+        size: 150,
         ...overrides
     };
 }
@@ -133,7 +108,7 @@ function createProps(overrides: Partial<AdvancedTreePreviewProps> = {}): Advance
         selectedNodeId: "",
         hierarchyCaption: "Assembly / Level",
         hierarchyTextWrapping: "wrap",
-        columns: [],
+        labels: [],
         ...overrides
     };
 }
@@ -152,46 +127,91 @@ function unmountPreview(mounted: MountedPreview): void {
 }
 
 describe("Advanced Tree editor preview", () => {
-    it("renders configured columns, formatting, conditional styling, icons, and toolbar controls", () => {
+    it("shows the hierarchy header and an empty-label message", () => {
+        const mounted = mountPreview(createProps({ headerType: "custom" }));
+        try {
+            assert.equal(mounted.container.querySelector('[role="columnheader"]')?.textContent, "Assembly / Level");
+            assert.match(mounted.container.textContent ?? "", /No labels configured\./);
+        } finally {
+            unmountPreview(mounted);
+        }
+    });
+
+    it("renders static label captions in order with manual and auto-fill widths", () => {
+        const mounted = mountPreview(
+            createProps({
+                labels: [
+                    createLabel(),
+                    createLabel({ caption: "Parent Part ID", labelWidth: "manual", size: 220 }),
+                    createLabel({ caption: "Part Description" })
+                ],
+                headerType: "custom"
+            })
+        );
+        try {
+            const headers = Array.from(mounted.container.querySelectorAll('[role="columnheader"]'));
+            assert.deepEqual(
+                headers.map(header => header.textContent),
+                ["Assembly / Level", "Part ID", "Parent Part ID", "Part Description"]
+            );
+            assert.equal((headers[2] as HTMLElement).style.gridColumn, "3");
+            assert.match(
+                mounted.container.querySelector(".advanced-tree__content")?.getAttribute("style") ?? "",
+                /220px/
+            );
+            assert.equal(mounted.container.querySelectorAll(".advanced-tree__custom-header-cell").length, 6);
+        } finally {
+            unmountPreview(mounted);
+        }
+    });
+
+    it("previews the Tree / Level heading and compact label widths before separate content areas", () => {
+        const editorPreview = getPreview(
+            createProps({
+                labels: [
+                    createLabel({ caption: "Part ID" }),
+                    createLabel({ caption: "Price Basis", labelWidth: "manual", size: 245 })
+                ],
+                headerType: "custom"
+            }),
+            false,
+            []
+        );
+        assert.equal(editorPreview.type, "Datasource");
+        if (editorPreview.type !== "Datasource" || editorPreview.child?.type !== "Container") {
+            assert.fail("Expected datasource with a container preview");
+        }
+        const content = editorPreview.child.children;
+        const labelRow = content[1];
+        assert.equal(labelRow.type, "RowLayout");
+        if (labelRow.type !== "RowLayout") {
+            assert.fail("Expected a single horizontal label preview row");
+        }
+        const rowText = labelRow.children.map(child =>
+            child.type === "Container"
+                ? child.children.map(item => (item.type === "Text" ? item.content : "")).join(" ")
+                : ""
+        );
+        assert.deepEqual(rowText, ["TREE / LEVEL", "Part ID Auto fill", "Price Basis Manual · 245px"]);
+        assert.equal(content[2].type === "Text" ? content[2].content : "", "Custom node header");
+        assert.equal(content[4].type === "Text" ? content[4].content : "", "Expanded node content");
+    });
+
+    it("preserves icons and toolbar controls with header-only labels", () => {
         const props = createProps({
             parentNodeIcon: { type: "icon", iconClass: "custom-folder" },
             leafNodeIcon: { type: "icon", iconClass: "custom-file" },
             expandedIcon: { type: "icon", iconClass: "custom-expanded" },
             collapsedIcon: { type: "icon", iconClass: "custom-collapsed" },
             iconColor: "#345678",
-            columns: [
-                createColumn({
-                    header: "Unit cost",
-                    attribute: "Inventory.Part.UnitCost",
-                    formatType: "currency",
-                    currencyCode: "USD",
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                    alignment: "right"
-                }),
-                createColumn({
-                    header: "Variance",
-                    attribute: "Inventory.Part.Variance",
-                    formatType: "decimal",
-                    conditionalStyling: true,
-                    conditionOperator: "positive",
-                    conditionalTextColor: "#008000",
-                    showStatusIndicator: true,
-                    alignment: "center"
-                })
-            ]
+            labels: [createLabel({ caption: "Part ID" })]
         });
         const mounted = mountPreview(props);
         try {
             const headers = mounted.container.querySelectorAll('[role="columnheader"]');
-            assert.equal(headers.length, 3);
+            assert.equal(headers.length, 2);
             assert.equal(headers[0].textContent, "Assembly / Level");
-            assert.equal(headers[1].textContent, "Unit cost");
-            assert.equal(headers[2].classList.contains("advanced-tree__header-cell--center"), true);
-            assert.match(
-                mounted.container.querySelector(".advanced-tree__content")?.getAttribute("style") ?? "",
-                /190px/
-            );
+            assert.equal(headers[1].textContent, "Part ID");
             assert.equal(
                 mounted.container.querySelector('input[type="search"]')?.getAttribute("placeholder"),
                 "Search nodes..."
@@ -210,11 +230,6 @@ describe("Advanced Tree editor preview", () => {
             assert.ok(mounted.container.querySelector(".custom-file"));
             assert.ok(mounted.container.querySelector(".custom-expanded"));
             assert.ok(mounted.container.querySelector(".custom-collapsed"));
-            assert.equal(mounted.container.querySelector('[title="$2,480.50"]')?.textContent, "$2,480.50");
-            const styledCell = Array.from(mounted.container.querySelectorAll('[role="gridcell"]')).find(
-                cell => cell.getAttribute("title") === "12.4"
-            );
-            assert.equal(styledCell?.getAttribute("style")?.includes("color"), true);
             assert.ok(mounted.container.querySelector('[data-tree-node-id="pump"]'));
             assert.equal(mounted.container.querySelector('[aria-selected="true"]')?.getAttribute("aria-level"), "3");
             assert.equal(mounted.container.querySelector(".advanced-tree__preview-toolbar") !== null, true);
@@ -223,11 +238,11 @@ describe("Advanced Tree editor preview", () => {
         }
     });
 
-    it("reacts to hidden columns, toolbar toggles, and icon placement without datasource data", () => {
+    it("reacts to label, toolbar, and icon configuration without datasource data", () => {
         const mounted = mountPreview(
             createProps({
                 dataSource: null,
-                columns: [createColumn(), createColumn({ header: "Status", attribute: "Inventory.Part.Status" })]
+                labels: [createLabel(), createLabel({ caption: "Status" })]
             })
         );
 
@@ -242,7 +257,7 @@ describe("Advanced Tree editor preview", () => {
                             showToolbar: false,
                             showIcons: false,
                             iconPlacement: "none",
-                            columns: [createColumn({ header: "Only visible column" })]
+                            labels: [createLabel({ caption: "Part ID" })]
                         })
                     )
                 )
@@ -252,7 +267,7 @@ describe("Advanced Tree editor preview", () => {
             assert.equal(mounted.container.querySelector(".advanced-tree__preview-toolbar"), null);
             assert.equal(mounted.container.querySelector(".advanced-tree__icon"), null);
             assert.equal(mounted.container.querySelector(".advanced-tree__toggle"), null);
-            assert.equal(mounted.container.textContent?.includes("Only visible column"), true);
+            assert.equal(mounted.container.textContent?.includes("Part ID"), true);
         } finally {
             unmountPreview(mounted);
         }

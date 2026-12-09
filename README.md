@@ -1,13 +1,13 @@
 ## Advanced Tree
 
-A tree-grid widget for Mendix with a modern look, configurable columns and tolerant hierarchy handling. It is meant as a
-better-behaved alternative to the default Tree node widget for wide, hierarchical data such as bills of materials.
+A tree widget for Mendix with a modern look, configurable header labels and tolerant hierarchy handling. It is meant as
+a better-behaved alternative to the default Tree node widget for wide, hierarchical data such as bills of materials.
 
 ## Features
 
 -   Hierarchy from a **parent association** (recommended) or from a **Parent ID attribute**
 -   Tolerant of data where the top-level parents are not part of the data source (see _Missing parents_)
--   Configurable **columns**: attribute, dynamic text or custom widget content, with width and alignment
+-   Static **Labels** headers with Auto fill or Manual widths
 -   Custom node header and expandable content per node
 -   Keyboard navigation and ARIA `treegrid` semantics
 
@@ -19,7 +19,7 @@ better-behaved alternative to the default Tree node widget for wide, hierarchica
 3. Under **Hierarchy**, choose how the parent is defined:
     - **Parent association**: select the self-reference from child to parent. An empty reference is a root.
     - **Parent ID attribute**: select **Node ID** and **Parent ID** (strings). An empty Parent ID is a root.
-4. Under **Columns**, add one entry per extra column.
+4. Under **Labels**, add the static column headings. Configure each label's width as Auto fill or Manual.
 
 ### Node ID strategy (Parent ID attribute mode)
 
