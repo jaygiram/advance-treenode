@@ -19,6 +19,13 @@
                     <attributeType name="String"/>
                 </attributeTypes>
             </property>
+            <property key="levelAttribute" type="attribute" dataSource="dataSource" required="false">
+                <caption>Business level</caption>
+                <description>Optional string attribute for business-level values such as L1, L2 or L2.1. Falls back to the numeric structural depth.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
         </propertyGroup>
         <propertyGroup caption="Hierarchy">
             <property key="hierarchyCaption" type="textTemplate" required="false">
@@ -89,13 +96,15 @@
         <propertyGroup caption="Labels">
             <property key="labels" type="object" isList="true" required="false">
                 <caption>Labels</caption>
-                <description>Header-only labels shown to the right of Tree / Level. Existing Custom Node Header widgets remain the row content.</description>
+                <description>Configured columns shown to the right of Tree / Level. Each label owns its header, width and cell content.</description>
                 <properties>
-                    <propertyGroup caption="Label">
+                    <propertyGroup caption="Header">
                         <property key="caption" type="string" required="false">
                             <caption>Caption</caption>
                             <description>Static text shown in this header cell.</description>
                         </property>
+                    </propertyGroup>
+                    <propertyGroup caption="Appearance">
                         <property key="labelWidth" type="enumeration" defaultValue="autoFill">
                             <caption>Label width</caption>
                             <description>Auto fill shares available space; Manual uses a fixed pixel width.</description>
@@ -107,6 +116,12 @@
                         <property key="size" type="integer" defaultValue="150">
                             <caption>Width in pixels</caption>
                             <description>Fixed width used when Label width is Manual.</description>
+                        </property>
+                    </propertyGroup>
+                    <propertyGroup caption="Cell Content">
+                        <property key="content" type="widgets" dataSource="../dataSource" required="false">
+                            <caption>Cell content</caption>
+                            <description>Place one or more widgets here. They will render in this column for each tree node, using the current datasource object as context.</description>
                         </property>
                     </propertyGroup>
                 </properties>

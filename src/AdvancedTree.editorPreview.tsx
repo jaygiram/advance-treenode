@@ -270,7 +270,22 @@ export function preview(props: AdvancedTreePreviewProps): ReactElement {
                                             <span className="advanced-tree__toggle-placeholder" aria-hidden="true" />
                                         ))}
                                 </div>
-                                {hasCustomHeader && (
+                                {labels.map((label, columnIndex) => (
+                                    <div
+                                        key={`cell-${columnIndex}`}
+                                        className="advanced-tree__label-cell"
+                                        role="gridcell"
+                                        aria-colindex={columnIndex + 2}
+                                        style={{ gridColumn: `${columnIndex + 2}` }}
+                                    >
+                                        <div className="advanced-tree__cell-content">
+                                            <span className="advanced-tree__preview-header-widget">
+                                                {getLabelTitle(label, columnIndex)} content
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
+                                {labels.length === 0 && hasCustomHeader && (
                                     <div
                                         className="advanced-tree__custom-header-cell"
                                         style={{ gridColumn: `2 / span ${customHeaderSpan}` }}

@@ -136,7 +136,7 @@ function getRow(container: HTMLElement, id: string): HTMLElement {
 }
 
 describe("Advanced Tree Mendix selection and actions", () => {
-    it("renders static Labels beside the tree header and preserves one custom-header widget region per node", () => {
+    it("preserves legacy custom-header rendering when Labels exist without per-label content", () => {
         const tree = mount(
             createProps({
                 headerType: "custom",
@@ -166,11 +166,90 @@ describe("Advanced Tree Mendix selection and actions", () => {
                 parentRow.querySelector(".advanced-tree__hierarchy-cell")?.textContent?.includes("Assembly"),
                 true
             );
-            assert.equal(parentRow.querySelectorAll(".advanced-tree__cell").length, 0);
+            assert.equal(parentRow.querySelectorAll(".advanced-tree__label-cell").length, 0);
             assert.equal(
                 parentRow.querySelector(".advanced-tree__custom-header-cell")?.getAttribute("aria-colspan"),
                 "2"
             );
+        } finally {
+            unmount(tree);
+        }
+    });
+
+    it("renders each configured label widget for its corresponding node source", () => {
+        const contentCalls: ObjectItem[] = [];
+        const tree = mount(
+            createProps({
+                labels: [
+                    {
+                        caption: "Part ID",
+                        labelWidth: "autoFill",
+                        size: 150,
+                        content: {
+                            get: (item: ObjectItem) => {
+                                contentCalls.push(item);
+                                if (item.id === child.id) {
+                                    return null;
+                                }
+                                return createElement(
+                                    "span",
+                                    { className: "part-cell-value" },
+                                    `Part ${item.id}`,
+                                    createElement("strong", null, ` child ${item.id}`)
+                                );
+                            }
+                        }
+                    },
+                    { caption: "Description", labelWidth: "manual", size: 200 }
+                ],
+                startExpanded: true,
+                initialExpandDepth: 1,
+                headerType: "custom",
+                customHeader: {
+                    get: () => createElement("span", { className: "legacy-header-value" }, "Legacy")
+                } as unknown as AdvancedTreeContainerProps["customHeader"]
+            })
+        );
+
+        try {
+            const parentRow = getRow(tree.container, parent.id);
+            const childRow = getRow(tree.container, child.id);
+            assert.equal(parentRow.querySelectorAll(".advanced-tree__label-cell").length, 2);
+            assert.equal(childRow.querySelectorAll(".advanced-tree__label-cell").length, 2);
+            assert.equal(
+                parentRow.querySelector(".part-cell-value")?.textContent,
+                `Part ${parent.id} child ${parent.id}`
+            );
+            assert.equal(childRow.querySelector(".part-cell-value"), null);
+            assert.equal(childRow.querySelectorAll(".advanced-tree__cell-content")[0].textContent, "");
+            assert.equal(childRow.querySelectorAll(".advanced-tree__label-cell")[0].getAttribute("aria-colindex"), "2");
+            assert.deepEqual(new Set(contentCalls.map(item => item.id)), new Set([parent.id, child.id]));
+            assert.equal(tree.container.querySelectorAll(".legacy-header-value").length, 0);
+            assert.equal(parentRow.querySelectorAll(".advanced-tree__label-cell")[1].textContent, "");
+        } finally {
+            unmount(tree);
+        }
+    });
+
+    it("renders configured business-level values and falls back when a value is unavailable", () => {
+        const levels: Record<string, string | undefined> = { [parent.id]: "L1" };
+        const tree = mount(
+            createProps({
+                startExpanded: true,
+                initialExpandDepth: 1,
+                levelAttribute: {
+                    id: "Inventory.Part.Level",
+                    get: (item: ObjectItem) => ({
+                        status: levels[item.id] === undefined ? "unavailable" : "available",
+                        value: levels[item.id]
+                    })
+                } as NonNullable<AdvancedTreeContainerProps["levelAttribute"]>
+            })
+        );
+
+        try {
+            assert.equal(getRow(tree.container, parent.id).querySelector(".advanced-tree__level")?.textContent, "L1");
+            assert.equal(getRow(tree.container, child.id).querySelector(".advanced-tree__level")?.textContent, "2");
         } finally {
             unmount(tree);
         }

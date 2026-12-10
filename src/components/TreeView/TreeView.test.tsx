@@ -298,6 +298,33 @@ describe("TreeView selection and events", () => {
         }
     });
 
+    it("keeps cell widget clicks and double-clicks from triggering tree-row actions", () => {
+        const engine = createEngine([{ id: "root", parentId: null, label: "Root" }]);
+        const clicked: string[] = [];
+        const doubleClicked: string[] = [];
+        const tree = mountTree(engine, {
+            layout: "grid",
+            labels: [{ id: "part", caption: "Part", width: 120, flexible: true, hasContent: true }],
+            renderLabelContent: () =>
+                createElement("button", { className: "cell-widget-button", type: "button" }, "Cell action"),
+            onNodeClick: (node: { id: string }) => clicked.push(node.id),
+            onNodeDoubleClick: (node: { id: string }) => doubleClicked.push(node.id)
+        });
+
+        try {
+            const button = tree.container.querySelector(".cell-widget-button");
+            assert.ok(button instanceof dom.window.HTMLButtonElement);
+            click(button);
+            act(() => {
+                button.dispatchEvent(new dom.window.MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+            });
+            assert.deepEqual(clicked, []);
+            assert.deepEqual(doubleClicked, []);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
     it("applies Expand All and Collapse All to eligible parents and disables inactive controls", () => {
         const engine = createEngine([
             { id: "root", parentId: null, label: "Root" },
@@ -813,10 +840,8 @@ describe("TreeView grid layout", () => {
 
             const content = grid.querySelector(".advanced-tree__content");
             assert.ok(content instanceof dom.window.HTMLElement);
-            assert.equal(
-                content.style.getPropertyValue("--advanced-tree-grid-columns"),
-                "minmax(260px, 320px) minmax(120px, 1fr) 160px minmax(120px, 1fr)"
-            );
+            const gridTemplate = content.style.getPropertyValue("--advanced-tree-grid-columns");
+            assert.equal(gridTemplate, "minmax(260px, 320px) minmax(120px, 1fr) 160px minmax(120px, 1fr)");
 
             const headers = grid.querySelectorAll('[role="columnheader"]');
             assert.deepEqual(
@@ -826,7 +851,7 @@ describe("TreeView grid layout", () => {
             const deepRow = getRow(tree.container, "deep");
             const cells = deepRow.querySelectorAll('[role="gridcell"]');
             assert.equal(headers.length, 4);
-            assert.equal(cells.length, 1);
+            assert.equal(cells.length, 4);
             assert.equal(deepRow.getAttribute("aria-level"), "3");
             const indentation = deepRow.querySelector(".advanced-tree__indentation");
             assert.ok(indentation instanceof dom.window.HTMLElement);
@@ -835,6 +860,15 @@ describe("TreeView grid layout", () => {
 
             click(getToggle(tree.container, "root"));
             assert.equal(tree.container.querySelector('[data-tree-node-id="deep"]'), null);
+            assert.equal(content.style.getPropertyValue("--advanced-tree-grid-columns"), gridTemplate);
+            assert.deepEqual(
+                Array.from(headers, header => header.getAttribute("style")),
+                [null, "grid-column: 2;", "grid-column: 3;", "grid-column: 4;"]
+            );
+            click(getToggle(tree.container, "root"));
+            assert.ok(tree.container.querySelector('[data-tree-node-id="deep"]'));
+            assert.equal(content.style.getPropertyValue("--advanced-tree-grid-columns"), gridTemplate);
+            assert.equal(getRow(tree.container, "deep").querySelectorAll('[role="gridcell"]').length, 4);
         } finally {
             unmountTree(tree);
         }
@@ -870,7 +904,7 @@ describe("TreeView header-only grid labels", () => {
         }
     });
 
-    it("renders header-only labels in order and keeps custom header widgets in one spanning data region", () => {
+    it("preserves spanning legacy headers when labels have no per-column content", () => {
         for (const count of [1, 3, 8, 13]) {
             const labels = Array.from({ length: count }, (_, index) => ({
                 id: `label-${index}`,
@@ -882,8 +916,10 @@ describe("TreeView header-only grid labels", () => {
                 layout: "grid",
                 hierarchyColumnTitle: "TREE / LEVEL",
                 labels,
-                renderNodeHeader: () =>
-                    createElement("span", { className: "custom-header-value" }, "Configured widget value")
+                renderNodeHeader: (node: { id: string }) =>
+                    node.id === "root"
+                        ? createElement("span", { className: "custom-header-value" }, "Configured widget value")
+                        : null
             });
 
             try {
@@ -910,11 +946,72 @@ describe("TreeView header-only grid labels", () => {
                 assert.equal(customHeaderCells.length, 1);
                 assert.equal(customHeaderCells[0].getAttribute("style"), `grid-column: 2 / span ${count};`);
                 assert.equal(customHeaderCells[0].textContent, "Configured widget value");
-                assert.equal(row.querySelectorAll(".advanced-tree__cell").length, 0);
+                assert.equal(row.querySelectorAll(".advanced-tree__label-cell").length, 0);
                 assert.equal(row.querySelectorAll('[data-advanced-tree-node-header="true"]').length, 1);
+                const childRow = getRow(tree.container, "child");
+                assert.equal(childRow.querySelectorAll(".advanced-tree__custom-header-cell").length, 1);
+                assert.equal(childRow.querySelectorAll(".advanced-tree__label-cell").length, 0);
+                assert.equal(childRow.querySelector(".advanced-tree__custom-header-cell")?.textContent, "");
             } finally {
                 unmountTree(tree);
             }
+        }
+    });
+
+    it("renders empty grid cells when labels have neither content nor a legacy header", () => {
+        const labels = ["Part ID", "Description", "Status"].map((caption, index) => ({
+            id: `label-${index}`,
+            caption,
+            width: 120,
+            flexible: true
+        }));
+        const tree = mountTree(createEngine(records), { layout: "grid", labels });
+
+        try {
+            const row = getRow(tree.container, "root");
+            assert.equal(row.querySelectorAll(".advanced-tree__label-cell").length, labels.length);
+            assert.equal(row.querySelectorAll(".advanced-tree__cell-content").length, labels.length);
+            assert.equal(row.querySelector(".advanced-tree__custom-header-cell"), null);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("renders business-level strings at each hierarchy depth and retains numeric fallback", () => {
+        const engine = createEngine([
+            { id: "n1", parentId: null, label: "Assembly" },
+            { id: "n2", parentId: "n1", label: "Subassembly" },
+            { id: "n3", parentId: "n2", label: "Nested part" },
+            { id: "n4", parentId: "n3", label: "Component" }
+        ]);
+        engine.expandToDepth(4);
+        const levels = new Map([
+            ["n1", "L1"],
+            ["n2", "L2"],
+            ["n3", "L2.1"],
+            ["n4", "L3"]
+        ]);
+        const tree = mountTree(engine, {
+            layout: "grid",
+            renderHierarchyLevel: (node: { id: string }) => levels.get(node.id)
+        });
+
+        try {
+            Array.from(levels).forEach(([nodeId, level]) => {
+                assert.equal(getRow(tree.container, nodeId).querySelector(".advanced-tree__level")?.textContent, level);
+            });
+            const fallbackEngine = createEngine([{ id: "root", parentId: null, label: "Root" }]);
+            const fallbackTree = mountTree(fallbackEngine, { layout: "grid" });
+            try {
+                assert.equal(
+                    getRow(fallbackTree.container, "root").querySelector(".advanced-tree__level")?.textContent,
+                    "1"
+                );
+            } finally {
+                unmountTree(fallbackTree);
+            }
+        } finally {
+            unmountTree(tree);
         }
     });
 

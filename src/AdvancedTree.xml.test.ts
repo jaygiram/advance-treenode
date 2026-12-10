@@ -109,12 +109,9 @@ describe("Advanced Tree Mendix widget XML", () => {
         assert.equal(caption?.$.type, "string");
         const width = getProperties([labelList]).find(property => property.$.key === "labelWidth");
         assert.equal(width?.$.type, "enumeration");
-        assert.equal(
-            getProperties([labelList]).some(property =>
-                ["attribute", "dynamicText", "content"].includes(property.$.key)
-            ),
-            false
-        );
+        const content = getProperties([labelList]).find(property => property.$.key === "content");
+        assert.equal(content?.$.type, "widgets");
+        assert.equal(content?.$.dataSource, "../dataSource");
         assert.equal(groupCaptions.includes("Advanced Data Columns"), false);
         assert.equal(
             getProperties(widgetProperties).some(property => property.$.key === "columns"),
@@ -122,6 +119,8 @@ describe("Advanced Tree Mendix widget XML", () => {
         );
 
         const xsd = readFileSync(join(process.cwd(), "node_modules/mendix/custom_widget.xsd"), "utf8");
+        const typings = readFileSync(join(process.cwd(), "typings/AdvancedTreeProps.d.ts"), "utf8");
         assert.match(xsd, /<xs:enumeration value="string"\s*\/>/);
+        assert.match(typings, /content\?: ListWidgetValue;/);
     });
 });

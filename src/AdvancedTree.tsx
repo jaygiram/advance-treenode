@@ -218,6 +218,20 @@ function ConfiguredFlatDatasourceTree({
                     layout="grid"
                     labels={gridLabels}
                     hierarchyColumnTitle={props.hierarchyCaption?.value ?? DEFAULT_HIERARCHY_CAPTION}
+                    renderHierarchyLevel={
+                        props.levelAttribute === undefined
+                            ? undefined
+                            : node => {
+                                  const source = node.source;
+                                  if (source === undefined) {
+                                      return undefined;
+                                  }
+                                  const value = props.levelAttribute?.get(source);
+                                  return value?.status === "available" && typeof value.value === "string"
+                                      ? value.value
+                                      : undefined;
+                              }
+                    }
                     hierarchyTextWrapping={props.hierarchyTextWrapping === "noWrap" ? "noWrap" : "wrap"}
                     openNodeWhen={props.showIcons && props.iconPlacement !== "none" ? props.openNodeWhen : "header"}
                     animate={props.animate}
@@ -260,6 +274,12 @@ function ConfiguredFlatDatasourceTree({
                         }
                         runListAction(props.onSelection, node.source);
                     }}
+                    renderLabelContent={(label, node) => {
+                        const source = node.source;
+                        const index = gridLabels.findIndex(item => item.id === label.id);
+                        const content = index >= 0 ? props.labels?.[index]?.content : undefined;
+                        return source === undefined || content === undefined ? undefined : content.get(source);
+                    }}
                     renderNodeHeader={
                         customHeader === undefined
                             ? undefined
@@ -290,7 +310,8 @@ function toGridLabels(labels: readonly LabelsType[]): readonly TreeGridLabel[] {
             id: `label-${index}`,
             caption: label.caption?.trim() || `Label ${index + 1}`,
             width: flexible ? AUTO_FILL_MIN_WIDTH : Math.min(1200, Math.max(MIN_MANUAL_WIDTH, configuredWidth)),
-            flexible
+            flexible,
+            hasContent: label.content !== undefined && typeof label.content.get === "function"
         };
     });
 }

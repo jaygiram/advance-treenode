@@ -12,9 +12,16 @@ interface TreeGridRowProps<TMetadata = unknown, TSource = unknown>
     labelCount: number;
     customHeaderTrackCount: number;
     customHeaderSpan: number;
+    legacyHeaderMode: boolean;
     rowStyle?: CSSProperties;
     ariaRowIndex?: number;
     hierarchyWrapping: "wrap" | "noWrap";
+    labels?: ReadonlyArray<{ id: string; caption: string; width: number; flexible: boolean; hasContent?: boolean }>;
+    renderLabelContent?: (
+        label: { id: string; caption: string; width: number; flexible: boolean; hasContent?: boolean },
+        node: import("../../core/types/TreeNode").TreeNode<TMetadata, TSource>
+    ) => ReactNode;
+    hierarchyLevelContent?: ReactNode;
 }
 
 const MAX_HIERARCHY_INDENT_WIDTH = 180;
@@ -27,6 +34,7 @@ export function TreeGridRow<TMetadata, TSource>({
     labelCount,
     customHeaderTrackCount,
     customHeaderSpan,
+    legacyHeaderMode,
     onFocus,
     onKeyDown,
     onRowClick,
@@ -41,7 +49,10 @@ export function TreeGridRow<TMetadata, TSource>({
     searchQuery = "",
     rowStyle,
     ariaRowIndex,
-    hierarchyWrapping
+    hierarchyWrapping,
+    labels = [],
+    renderLabelContent,
+    hierarchyLevelContent
 }: TreeGridRowProps<TMetadata, TSource>): ReactElement {
     const indentSize =
         node.level > 0
@@ -53,6 +64,7 @@ export function TreeGridRow<TMetadata, TSource>({
     };
 
     const hasExpandedContent = expandedContent !== undefined && expandedContent !== null && expandedContent !== false;
+    const renderLabelCells = labels.length > 0 && !legacyHeaderMode;
     const nodeIcon = icons.showIcons ? (
         <TreeIcon kind={isParent ? "folder" : "file"} icon={isParent ? icons.parentIcon : icons.leafIcon} />
     ) : null;
@@ -106,7 +118,7 @@ export function TreeGridRow<TMetadata, TSource>({
                     <span className="advanced-tree__indentation" style={indentStyle} aria-hidden="true"></span>
                     {icons.placement === "left" && toggle}
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
-                        {node.level + 1}
+                        {hierarchyLevelContent ?? node.level + 1}
                     </span>
                     <span className={`advanced-tree__node-content advanced-tree__node-content--${hierarchyWrapping}`}>
                         {nodeIcon}
@@ -119,20 +131,34 @@ export function TreeGridRow<TMetadata, TSource>({
                         <span className="advanced-tree__loading" role="status" aria-label={`Loading ${node.label}`} />
                     )}
                 </div>
-                {headerContent !== undefined && headerContent !== null && headerContent !== false && (
-                    <div
-                        className="advanced-tree__custom-header-cell"
-                        style={{ gridColumn: `2 / span ${customHeaderSpan}` }}
-                        role="gridcell"
-                        aria-colindex={2}
-                        aria-colspan={labelCount || customHeaderTrackCount || 1}
-                        data-advanced-tree-node-header="true"
-                    >
-                        <div className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}>
-                            {headerContent}
-                        </div>
-                    </div>
-                )}
+                {renderLabelCells
+                    ? labels.map((label, index) => (
+                          <div
+                              key={label.id}
+                              className="advanced-tree__label-cell"
+                              role="gridcell"
+                              aria-colindex={index + 2}
+                              style={{ gridColumn: `${index + 2}` }}
+                              onClick={event => event.stopPropagation()}
+                              onDoubleClick={event => event.stopPropagation()}
+                          >
+                              <div className="advanced-tree__cell-content">{renderLabelContent?.(label, node)}</div>
+                          </div>
+                      ))
+                    : legacyHeaderMode && (
+                          <div
+                              className="advanced-tree__custom-header-cell"
+                              style={{ gridColumn: `2 / span ${customHeaderSpan}` }}
+                              role="gridcell"
+                              aria-colindex={2}
+                              aria-colspan={labelCount || customHeaderTrackCount || 1}
+                              data-advanced-tree-node-header="true"
+                          >
+                              <div className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}>
+                                  {headerContent}
+                              </div>
+                          </div>
+                      )}
             </div>
             {hasExpandedContent && (
                 <div className="advanced-tree__expanded-row advanced-tree__expanded-row--grid" role="presentation">

@@ -60,7 +60,9 @@ export function TreeView<TMetadata, TSource>({
     selectionMode = "single",
     allowDeselection = false,
     renderNodeHeader,
+    renderLabelContent,
     renderExpandedContent,
+    renderHierarchyLevel,
     onNodeClick,
     onNodeDoubleClick,
     onNodeSelect,
@@ -161,6 +163,7 @@ export function TreeView<TMetadata, TSource>({
     );
     const normalizedIconSize = normalizeIconPixels(iconSize, 16, 8, 48);
     const normalizedIconSpacing = normalizeIconPixels(iconSpacing, 6, 0, 24);
+    const hasLabelContent = labels.some(label => label.hasContent);
     const treeViewStyle: TreeViewStyle = {
         ...style,
         "--advanced-tree-node-icon-size": `${normalizedIconSize}px`,
@@ -174,7 +177,8 @@ export function TreeView<TMetadata, TSource>({
         !animate &&
         normalizedIconSize <= 36 &&
         renderNodeHeader === undefined &&
-        renderExpandedContent === undefined;
+        renderExpandedContent === undefined &&
+        !hasLabelContent;
     const canUseFixedHeightVirtualization = hierarchyTextWrapping === "noWrap";
     const useVirtualRows = virtualizeRows && canUseFixedHeightVirtualization;
     const virtualScrollTop = useVirtualRows
@@ -715,6 +719,9 @@ export function TreeView<TMetadata, TSource>({
                         key={node.id}
                         node={node}
                         labelCount={labels.length}
+                        labels={labels}
+                        renderLabelContent={renderLabelContent}
+                        legacyHeaderMode={renderNodeHeader !== undefined && !hasLabelContent}
                         customHeaderTrackCount={customHeaderTrackCount}
                         customHeaderSpan={customHeaderSpan}
                         hierarchyWrapping={hierarchyTextWrapping}
@@ -726,6 +733,7 @@ export function TreeView<TMetadata, TSource>({
                         }
                         ariaRowIndex={index + 2}
                         headerContent={renderNodeHeader?.(node)}
+                        hierarchyLevelContent={renderHierarchyLevel?.(node)}
                         expandedContent={node.expanded ? renderExpandedContent?.(node) : undefined}
                         onFocus={() => setFocusedNodeId(node.id)}
                         onKeyDown={handleKeyDown}

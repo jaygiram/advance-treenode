@@ -33,6 +33,7 @@ export interface TreeGridLabel {
     caption: string;
     width: number;
     flexible: boolean;
+    hasContent?: boolean;
 }
 
 export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
@@ -61,7 +62,9 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
     selectionMode?: TreeSelectionMode;
     allowDeselection?: boolean;
     renderNodeHeader?: (node: TreeNode<TMetadata, TSource>) => ReactNode;
+    renderLabelContent?: (label: TreeGridLabel, node: TreeNode<TMetadata, TSource>) => ReactNode;
     renderExpandedContent?: (node: TreeNode<TMetadata, TSource>) => ReactNode;
+    renderHierarchyLevel?: (node: TreeNode<TMetadata, TSource>) => ReactNode;
     onNodeClick?: TreeNodeEventCallback<TMetadata, TSource>;
     onNodeCollapse?: TreeNodeEventCallback<TMetadata, TSource>;
     onNodeDoubleClick?: TreeNodeEventCallback<TMetadata, TSource>;

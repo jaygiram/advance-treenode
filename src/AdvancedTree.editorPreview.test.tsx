@@ -54,6 +54,7 @@ function createLabel(overrides: Partial<LabelsPreviewType> = {}): LabelsPreviewT
         caption: "Part ID",
         labelWidth: "autoFill",
         size: 150,
+        content: { widgetCount: 0, renderer: () => null },
         ...overrides
     };
 }
@@ -69,6 +70,7 @@ function createProps(overrides: Partial<AdvancedTreePreviewProps> = {}): Advance
         translate: text => text,
         dataSource: null,
         labelAttribute: "Inventory.Part.Name",
+        levelAttribute: "",
         hierarchyMode: "association",
         parentAssociation: "Inventory.Part_Parent",
         nodeIdStrategy: "objectGuid",
@@ -159,7 +161,8 @@ describe("Advanced Tree editor preview", () => {
                 mounted.container.querySelector(".advanced-tree__content")?.getAttribute("style") ?? "",
                 /220px/
             );
-            assert.equal(mounted.container.querySelectorAll(".advanced-tree__custom-header-cell").length, 6);
+            assert.equal(mounted.container.querySelectorAll(".advanced-tree__custom-header-cell").length, 0);
+            assert.equal(mounted.container.querySelectorAll(".advanced-tree__label-cell").length, 18);
         } finally {
             unmountPreview(mounted);
         }

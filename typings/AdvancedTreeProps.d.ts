@@ -31,6 +31,7 @@ export interface LabelsType {
     caption: string;
     labelWidth: LabelWidthEnum;
     size: number;
+    content?: ListWidgetValue;
 }
 
 export type HeaderTypeEnum = "text" | "custom";
@@ -45,6 +46,7 @@ export interface LabelsPreviewType {
     caption: string;
     labelWidth: LabelWidthEnum;
     size: number | null;
+    content: { widgetCount: number; renderer: ComponentType<{ children: ReactNode; caption?: string }> };
 }
 
 export interface AdvancedTreeContainerProps {
@@ -54,6 +56,7 @@ export interface AdvancedTreeContainerProps {
     tabIndex?: number;
     dataSource: ListValue;
     labelAttribute?: ListAttributeValue<string>;
+    levelAttribute?: ListAttributeValue<string>;
     hierarchyCaption?: DynamicValue<string>;
     hierarchyTextWrapping: HierarchyTextWrappingEnum;
     hierarchyMode: HierarchyModeEnum;
@@ -109,6 +112,7 @@ export interface AdvancedTreePreviewProps {
     translate: (text: string) => string;
     dataSource: {} | { caption: string } | { type: string } | null;
     labelAttribute: string;
+    levelAttribute: string;
     hierarchyCaption: string;
     hierarchyTextWrapping: HierarchyTextWrappingEnum;
     hierarchyMode: HierarchyModeEnum;

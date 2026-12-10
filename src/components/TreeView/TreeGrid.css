@@ -117,6 +117,29 @@
     overflow: visible;
 }
 
+.advanced-tree__label-cell {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding-inline: 0.625rem;
+    border-inline-end: 1px solid var(--advanced-tree-border-color);
+    overflow: hidden;
+}
+
+.advanced-tree__cell-content {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.advanced-tree__cell-content > * {
+    max-width: 100%;
+    min-width: 0;
+}
+
 .advanced-tree__hierarchy-header {
     position: sticky;
     z-index: 7;
