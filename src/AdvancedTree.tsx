@@ -249,6 +249,7 @@ function ConfiguredFlatDatasourceTree({
                     showExpandAll={props.showExpandAll}
                     showCollapseAll={props.showCollapseAll}
                     searchPlaceholder={props.searchPlaceholder}
+                    toolbarActionsPosition={props.toolbarActionsPosition}
                     selectionMode={props.selectionMode}
                     allowDeselection={props.allowDeselection}
                     onNodeClick={node => runListAction(props.onClick, node.source)}

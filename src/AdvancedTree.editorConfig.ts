@@ -130,8 +130,14 @@ export function getProperties(
         hidden.add("showExpandAll");
         hidden.add("showCollapseAll");
         hidden.add("searchPlaceholder");
-    } else if (!values.showSearch) {
-        hidden.add("searchPlaceholder");
+        hidden.add("toolbarActionsPosition");
+    } else {
+        if (!values.showSearch) {
+            hidden.add("searchPlaceholder");
+        }
+        if (!values.showExpandAll && !values.showCollapseAll) {
+            hidden.add("toolbarActionsPosition");
+        }
     }
 
     return defaultProperties
@@ -193,6 +199,15 @@ export function check(values: AdvancedTreePreviewProps): Problem[] {
                     "With the GUID strategy the Parent ID attribute must contain Mendix object GUIDs. If it holds business IDs such as part numbers, choose the Business ID attribute strategy."
             });
         }
+    }
+
+    if (values.showToolbar && values.showSearch && !values.labelAttribute) {
+        problems.push({
+            property: "labelAttribute",
+            severity: "warning",
+            message:
+                "The search field matches only the Label attribute. With no Label attribute configured, search will never find anything, even if a Custom Node Header or a Label's Cell Content shows other data."
+        });
     }
 
     return problems;

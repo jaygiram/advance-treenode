@@ -57,6 +57,7 @@ export function TreeView<TMetadata, TSource>({
     showExpandAll = true,
     showCollapseAll = true,
     searchPlaceholder = "Search nodes...",
+    toolbarActionsPosition = "right",
     selectionMode = "single",
     allowDeselection = false,
     renderNodeHeader,
@@ -267,6 +268,20 @@ export function TreeView<TMetadata, TSource>({
         >
             {showToolbar && (showSearch || showExpandAll || showCollapseAll) && (
                 <div className="advanced-tree__toolbar" role="toolbar" aria-label="Tree controls">
+                    {toolbarActionsPosition === "left" && (
+                        <div className="advanced-tree__toolbar-actions">
+                            {showExpandAll && (
+                                <button type="button" onClick={expandAll} disabled={!engine.canExpandAll()}>
+                                    Expand all
+                                </button>
+                            )}
+                            {showCollapseAll && (
+                                <button type="button" onClick={collapseAll} disabled={!engine.canCollapseAll()}>
+                                    Collapse all
+                                </button>
+                            )}
+                        </div>
+                    )}
                     {showSearch && (
                         <label className="advanced-tree__search">
                             <span aria-hidden="true">⌕</span>
@@ -288,15 +303,19 @@ export function TreeView<TMetadata, TSource>({
                             )}
                         </label>
                     )}
-                    {showExpandAll && (
-                        <button type="button" onClick={expandAll} disabled={!engine.canExpandAll()}>
-                            Expand all
-                        </button>
-                    )}
-                    {showCollapseAll && (
-                        <button type="button" onClick={collapseAll} disabled={!engine.canCollapseAll()}>
-                            Collapse all
-                        </button>
+                    {toolbarActionsPosition === "right" && (
+                        <div className="advanced-tree__toolbar-actions">
+                            {showExpandAll && (
+                                <button type="button" onClick={expandAll} disabled={!engine.canExpandAll()}>
+                                    Expand all
+                                </button>
+                            )}
+                            {showCollapseAll && (
+                                <button type="button" onClick={collapseAll} disabled={!engine.canCollapseAll()}>
+                                    Collapse all
+                                </button>
+                            )}
+                        </div>
                     )}
                 </div>
             )}
@@ -762,6 +781,20 @@ export function TreeView<TMetadata, TSource>({
         <div className={containerClassName} style={treeViewStyle}>
             {showToolbar && (showSearch || showExpandAll || showCollapseAll) && (
                 <div className="advanced-tree-view__toolbar" role="toolbar" aria-label="Tree controls">
+                    {toolbarActionsPosition === "left" && (
+                        <div className="advanced-tree__toolbar-actions">
+                            {showExpandAll && (
+                                <button type="button" onClick={expandAll} disabled={!engine.canExpandAll()}>
+                                    Expand all
+                                </button>
+                            )}
+                            {showCollapseAll && (
+                                <button type="button" onClick={collapseAll} disabled={!engine.canCollapseAll()}>
+                                    Collapse all
+                                </button>
+                            )}
+                        </div>
+                    )}
                     {showSearch && (
                         <label className="advanced-tree__search">
                             <span aria-hidden="true">⌕</span>
@@ -783,15 +816,19 @@ export function TreeView<TMetadata, TSource>({
                             )}
                         </label>
                     )}
-                    {showExpandAll && (
-                        <button type="button" onClick={expandAll} disabled={!engine.canExpandAll()}>
-                            Expand all
-                        </button>
-                    )}
-                    {showCollapseAll && (
-                        <button type="button" onClick={collapseAll} disabled={!engine.canCollapseAll()}>
-                            Collapse all
-                        </button>
+                    {toolbarActionsPosition === "right" && (
+                        <div className="advanced-tree__toolbar-actions">
+                            {showExpandAll && (
+                                <button type="button" onClick={expandAll} disabled={!engine.canExpandAll()}>
+                                    Expand all
+                                </button>
+                            )}
+                            {showCollapseAll && (
+                                <button type="button" onClick={collapseAll} disabled={!engine.canCollapseAll()}>
+                                    Collapse all
+                                </button>
+                            )}
+                        </div>
                     )}
                 </div>
             )}

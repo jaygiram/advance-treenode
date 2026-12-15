@@ -99,6 +99,7 @@ function createProps(overrides: Partial<AdvancedTreePreviewProps> = {}): Advance
         showExpandAll: true,
         showCollapseAll: true,
         searchPlaceholder: "Search nodes...",
+        toolbarActionsPosition: "right",
         onClick: null,
         onDoubleClick: null,
         onSelection: null,

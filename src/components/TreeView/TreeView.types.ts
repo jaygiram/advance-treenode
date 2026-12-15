@@ -59,6 +59,9 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
     showExpandAll?: boolean;
     showCollapseAll?: boolean;
     searchPlaceholder?: string;
+    /** Which side of the toolbar Expand All / Collapse All are anchored to, even once the toolbar wraps
+     *  onto a second line. Defaults to "right". */
+    toolbarActionsPosition?: "left" | "right";
     selectionMode?: TreeSelectionMode;
     allowDeselection?: boolean;
     renderNodeHeader?: (node: TreeNode<TMetadata, TSource>) => ReactNode;

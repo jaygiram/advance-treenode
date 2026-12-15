@@ -83,6 +83,42 @@ describe("Advanced Tree Mendix widget XML", () => {
         assert.match(parentProblem?.message ?? "", /shown as roots/);
     });
 
+    it("warns that search will never find anything without a Label attribute configured", () => {
+        const base = {
+            hierarchyMode: "association",
+            parentAssociation: "Module.Entity_Entity",
+            selectionMode: "single",
+            selectedNodes: "Single",
+            openNodeWhen: "header",
+            showToolbar: true,
+            showSearch: true
+        };
+
+        const unmapped = check({ ...base, labelAttribute: undefined } as unknown as AdvancedTreePreviewProps);
+        const problem = unmapped.find(p => p.property === "labelAttribute");
+        assert.equal(problem?.severity, "warning");
+        assert.match(problem?.message ?? "", /search will never find anything/);
+
+        const mapped = check({
+            ...base,
+            labelAttribute: "Module.Entity.PartID"
+        } as unknown as AdvancedTreePreviewProps);
+        assert.equal(
+            mapped.some(p => p.property === "labelAttribute"),
+            false
+        );
+
+        const searchOff = check({
+            ...base,
+            showSearch: false,
+            labelAttribute: undefined
+        } as unknown as AdvancedTreePreviewProps);
+        assert.equal(
+            searchOff.some(p => p.property === "labelAttribute"),
+            false
+        );
+    });
+
     it("defines static header labels and removes only the Advanced Data Columns group", async () => {
         const xml = await parseStringPromise(readFileSync(join(process.cwd(), "src/AdvancedTree.xml"), "utf8"));
         const widgetProperties = xml.widget.properties[0].propertyGroup as XmlProperty[];

@@ -40,6 +40,8 @@ export type OpenNodeWhenEnum = "header" | "icon";
 
 export type IconPlacementEnum = "left" | "right" | "none";
 
+export type ToolbarActionsPositionEnum = "left" | "right";
+
 export type SelectionModeEnum = "single" | "multiple";
 
 export interface LabelsPreviewType {
@@ -88,6 +90,7 @@ export interface AdvancedTreeContainerProps {
     showExpandAll: boolean;
     showCollapseAll: boolean;
     searchPlaceholder: string;
+    toolbarActionsPosition: ToolbarActionsPositionEnum;
     onClick?: ListActionValue;
     onDoubleClick?: ListActionValue;
     onSelection?: ListActionValue;
@@ -160,6 +163,7 @@ export interface AdvancedTreePreviewProps {
     showExpandAll: boolean;
     showCollapseAll: boolean;
     searchPlaceholder: string;
+    toolbarActionsPosition: ToolbarActionsPositionEnum;
     onClick: {} | null;
     onDoubleClick: {} | null;
     onSelection: {} | null;

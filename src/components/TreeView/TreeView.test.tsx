@@ -366,6 +366,48 @@ describe("TreeView selection and events", () => {
             unmountTree(tree);
         }
     });
+
+    it("anchors Expand All / Collapse All to the configured side of the toolbar, regardless of DOM wrapping", () => {
+        const records: FlatTreeRecord[] = [{ id: "root", parentId: null, label: "Root" }];
+
+        const right = mountTree(createEngine(records), {
+            layout: "grid",
+            showToolbar: true,
+            toolbarActionsPosition: "right"
+        });
+        const left = mountTree(createEngine(records), {
+            layout: "grid",
+            showToolbar: true,
+            toolbarActionsPosition: "left"
+        });
+
+        try {
+            // "right" (the default): the actions group comes after the search field in the toolbar, and
+            // is the toolbar's last child, which is what the CSS fix keys off of to anchor it to the end
+            // of whichever line it ends up on.
+            const rightToolbar = right.container.querySelector(".advanced-tree__toolbar");
+            const rightChildren = Array.from(rightToolbar?.children ?? []);
+            assert.ok(rightChildren[0]?.classList.contains("advanced-tree__search"));
+            assert.ok(rightChildren[1]?.classList.contains("advanced-tree__toolbar-actions"));
+            assert.equal(rightToolbar?.lastElementChild, rightChildren[1]);
+
+            // "left": the actions group comes first instead, so it anchors to the start edge.
+            const leftToolbar = left.container.querySelector(".advanced-tree__toolbar");
+            const leftChildren = Array.from(leftToolbar?.children ?? []);
+            assert.ok(leftChildren[0]?.classList.contains("advanced-tree__toolbar-actions"));
+            assert.ok(leftChildren[1]?.classList.contains("advanced-tree__search"));
+
+            // Either way, both buttons are still present and functional.
+            for (const tree of [right, left]) {
+                const buttons = Array.from(tree.container.querySelectorAll("button")).map(button => button.textContent);
+                assert.ok(buttons.includes("Expand all"));
+                assert.ok(buttons.includes("Collapse all"));
+            }
+        } finally {
+            unmountTree(right);
+            unmountTree(left);
+        }
+    });
 });
 
 describe("TreeView keyboard navigation", () => {

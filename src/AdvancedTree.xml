@@ -1,29 +1,42 @@
-<?xml version="1.0" encoding="utf-8"?>
-<widget id="three_m_software.advancedtree.AdvancedTree" pluginWidget="true" needsEntityContext="true" offlineCapable="true"
-        supportedPlatform="Web"
-        xmlns="http://www.mendix.com/widget/1.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:schemaLocation="http://www.mendix.com/widget/1.0/ ../node_modules/mendix/custom_widget.xsd">
+<?xml version="1.0" encoding="utf-8" ?>
+<widget
+    id="three_m_software.advancedtree.AdvancedTree"
+    pluginWidget="true"
+    needsEntityContext="true"
+    offlineCapable="true"
+    supportedPlatform="Web"
+    xmlns="http://www.mendix.com/widget/1.0/"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.mendix.com/widget/1.0/ ../node_modules/mendix/custom_widget.xsd"
+>
     <name>Advanced Tree</name>
-    <description>updated tree node with modern ui and additional features </description>
-    <icon/>
+    <description>updated tree node with modern ui and additional features</description>
+    <icon />
     <properties>
-                <propertyGroup caption="Data">
+        <propertyGroup caption="Data">
             <property key="dataSource" type="datasource" isList="true" required="true">
                 <caption>Data source</caption>
                 <description>List of records for the tree. Load the complete hierarchy (no paging limit).</description>
             </property>
             <property key="labelAttribute" type="attribute" dataSource="dataSource" required="false">
                 <caption>Label</caption>
-                <description>String attribute displayed in the tree (hierarchy) column.</description>
+                <description>
+                    String attribute displayed in the tree (hierarchy) column. The search field also matches only
+                    against this attribute, not against any Custom Node Header or Label Cell Content widgets, so search
+                    will not find anything if this is left unmapped.
+                </description>
                 <attributeTypes>
-                    <attributeType name="String"/>
+                    <attributeType name="String" />
                 </attributeTypes>
             </property>
             <property key="levelAttribute" type="attribute" dataSource="dataSource" required="false">
                 <caption>Business level</caption>
-                <description>Optional string attribute for business-level values such as L1, L2 or L2.1. Falls back to the numeric structural depth.</description>
+                <description>
+                    Optional string attribute for business-level values such as L1, L2 or L2.1. Falls back to the
+                    numeric structural depth.
+                </description>
                 <attributeTypes>
-                    <attributeType name="String"/>
+                    <attributeType name="String" />
                 </attributeTypes>
             </property>
         </propertyGroup>
@@ -37,7 +50,9 @@
             </property>
             <property key="hierarchyTextWrapping" type="enumeration" defaultValue="wrap">
                 <caption>Hierarchy text wrapping</caption>
-                <description>Choose whether node labels wrap onto additional lines or stay on one line with an ellipsis.</description>
+                <description>
+                    Choose whether node labels wrap onto additional lines or stay on one line with an ellipsis.
+                </description>
                 <enumerationValues>
                     <enumerationValue key="wrap">Wrap</enumerationValue>
                     <enumerationValue key="noWrap">No wrap</enumerationValue>
@@ -45,22 +60,36 @@
             </property>
             <property key="hierarchyMode" type="enumeration" defaultValue="association">
                 <caption>Parent is defined by</caption>
-                <description>Association: a self-reference from each item to its parent (recommended, no ID matching needed). Attribute: a string attribute on each item that holds the parent's ID.</description>
+                <description>
+                    Association: a self-reference from each item to its parent (recommended, no ID matching needed).
+                    Attribute: a string attribute on each item that holds the parent's ID.
+                </description>
                 <enumerationValues>
                     <enumerationValue key="association">Parent association</enumerationValue>
                     <enumerationValue key="attribute">Parent ID attribute</enumerationValue>
                 </enumerationValues>
             </property>
-            <property key="parentAssociation" type="association" selectableObjects="dataSource" dataSource="dataSource" required="false">
+            <property
+                key="parentAssociation"
+                type="association"
+                selectableObjects="dataSource"
+                dataSource="dataSource"
+                required="false"
+            >
                 <caption>Parent association</caption>
-                <description>Single reference from a child object to its parent. An empty reference marks a root node.</description>
+                <description>
+                    Single reference from a child object to its parent. An empty reference marks a root node.
+                </description>
                 <associationTypes>
-                    <associationType name="Reference"/>
+                    <associationType name="Reference" />
                 </associationTypes>
             </property>
             <property key="nodeIdStrategy" type="enumeration" defaultValue="businessAttribute">
                 <caption>Node ID strategy</caption>
-                <description>Business ID attribute: the Node ID attribute identifies each node, and the Parent ID attribute refers to it. Mendix object GUID: only use when the Parent ID attribute contains object GUIDs.</description>
+                <description>
+                    Business ID attribute: the Node ID attribute identifies each node, and the Parent ID attribute
+                    refers to it. Mendix object GUID: only use when the Parent ID attribute contains object GUIDs.
+                </description>
                 <enumerationValues>
                     <enumerationValue key="businessAttribute">Business ID attribute</enumerationValue>
                     <enumerationValue key="objectGuid">Mendix object GUID</enumerationValue>
@@ -70,19 +99,25 @@
                 <caption>Node ID</caption>
                 <description>Attribute that uniquely identifies each node (for example a part number).</description>
                 <attributeTypes>
-                    <attributeType name="String"/>
+                    <attributeType name="String" />
                 </attributeTypes>
             </property>
             <property key="parentIdAttribute" type="attribute" dataSource="dataSource" required="false">
                 <caption>Parent ID</caption>
-                <description>Optional attribute holding the Node ID of the parent. Empty or unavailable values are treated as roots with a warning.</description>
+                <description>
+                    Optional attribute holding the Node ID of the parent. Empty or unavailable values are treated as
+                    roots with a warning.
+                </description>
                 <attributeTypes>
-                    <attributeType name="String"/>
+                    <attributeType name="String" />
                 </attributeTypes>
             </property>
             <property key="orphanHandling" type="enumeration" defaultValue="treatAsRoot">
                 <caption>If the parent is not in the data</caption>
-                <description>Show as root: nodes whose parent is not part of the data source become top-level nodes. Show an error: the tree is not rendered and the problem is listed.</description>
+                <description>
+                    Show as root: nodes whose parent is not part of the data source become top-level nodes. Show an
+                    error: the tree is not rendered and the problem is listed.
+                </description>
                 <enumerationValues>
                     <enumerationValue key="treatAsRoot">Show as root</enumerationValue>
                     <enumerationValue key="error">Show an error</enumerationValue>
@@ -90,13 +125,19 @@
             </property>
             <property key="rootParentId" type="string" required="false">
                 <caption>Root parent ID</caption>
-                <description>Optional. A Parent ID value that is not itself a record (for example a virtual top node) and should be treated as the root. Other missing parents still follow the setting above.</description>
+                <description>
+                    Optional. A Parent ID value that is not itself a record (for example a virtual top node) and should
+                    be treated as the root. Other missing parents still follow the setting above.
+                </description>
             </property>
         </propertyGroup>
         <propertyGroup caption="Labels">
             <property key="labels" type="object" isList="true" required="false">
                 <caption>Labels</caption>
-                <description>Configured columns shown to the right of Tree / Level. Each label owns its header, width and cell content.</description>
+                <description>
+                    Configured columns shown to the right of Tree / Level. Each label owns its header, width and cell
+                    content.
+                </description>
                 <properties>
                     <propertyGroup caption="Header">
                         <property key="caption" type="string" required="false">
@@ -107,7 +148,9 @@
                     <propertyGroup caption="Appearance">
                         <property key="labelWidth" type="enumeration" defaultValue="autoFill">
                             <caption>Label width</caption>
-                            <description>Auto fill shares available space; Manual uses a fixed pixel width.</description>
+                            <description>
+                                Auto fill shares available space; Manual uses a fixed pixel width.
+                            </description>
                             <enumerationValues>
                                 <enumerationValue key="autoFill">Auto fill</enumerationValue>
                                 <enumerationValue key="manual">Manual</enumerationValue>
@@ -121,7 +164,10 @@
                     <propertyGroup caption="Cell Content">
                         <property key="content" type="widgets" dataSource="../dataSource" required="false">
                             <caption>Cell content</caption>
-                            <description>Place one or more widgets here. They will render in this column for each tree node, using the current datasource object as context.</description>
+                            <description>
+                                Place one or more widgets here. They will render in this column for each tree node,
+                                using the current datasource object as context.
+                            </description>
                         </property>
                     </propertyGroup>
                 </properties>
@@ -130,7 +176,10 @@
         <propertyGroup caption="Tree Node configuration">
             <property key="headerType" type="enumeration" defaultValue="text">
                 <caption>Header type</caption>
-                <description>Text uses the existing Label attribute. Custom renders the configured node header widgets for each datasource object.</description>
+                <description>
+                    Text uses the existing Label attribute. Custom renders the configured node header widgets for each
+                    datasource object.
+                </description>
                 <enumerationValues>
                     <enumerationValue key="text">Text</enumerationValue>
                     <enumerationValue key="custom">Custom</enumerationValue>
@@ -138,15 +187,23 @@
             </property>
             <property key="customHeader" type="widgets" dataSource="dataSource" required="false">
                 <caption>Custom node header</caption>
-                <description>Widgets rendered in the current node header using ListWidgetValue.get(item) for the corresponding datasource object.</description>
+                <description>
+                    Widgets rendered in the current node header using ListWidgetValue.get(item) for the corresponding
+                    datasource object.
+                </description>
             </property>
             <property key="expandedContent" type="widgets" dataSource="dataSource" required="false">
                 <caption>Expanded node content</caption>
-                <description>Widgets rendered below the current node only while it is expanded, using the corresponding datasource object as context.</description>
+                <description>
+                    Widgets rendered below the current node only while it is expanded, using the corresponding
+                    datasource object as context.
+                </description>
             </property>
             <property key="openNodeWhen" type="enumeration" defaultValue="header">
                 <caption>Open node when</caption>
-                <description>Choose whether clicking the node header or only its expand icon toggles the node.</description>
+                <description>
+                    Choose whether clicking the node header or only its expand icon toggles the node.
+                </description>
                 <enumerationValues>
                     <enumerationValue key="header">Header is clicked</enumerationValue>
                     <enumerationValue key="icon">Icon is clicked</enumerationValue>
@@ -154,11 +211,17 @@
             </property>
             <property key="startExpanded" type="boolean" defaultValue="false">
                 <caption>Start expanded</caption>
-                <description>Expand the root level when the tree first loads. The initial expansion depth can be configured below.</description>
+                <description>
+                    Expand the root level when the tree first loads. The initial expansion depth can be configured
+                    below.
+                </description>
             </property>
             <property key="initialExpandDepth" type="integer" defaultValue="0">
                 <caption>Initial expansion depth</caption>
-                <description>Number of tree levels to expand when the tree first loads. Zero keeps all nodes collapsed. Start expanded opens at least the root level.</description>
+                <description>
+                    Number of tree levels to expand when the tree first loads. Zero keeps all nodes collapsed. Start
+                    expanded opens at least the root level.
+                </description>
             </property>
             <property key="animate" type="boolean" defaultValue="false">
                 <caption>Animate</caption>
@@ -172,7 +235,9 @@
             </property>
             <property key="iconPlacement" type="enumeration" defaultValue="left">
                 <caption>Icon placement</caption>
-                <description>Place the expand/collapse indicator before or after the node label, or hide that indicator.</description>
+                <description>
+                    Place the expand/collapse indicator before or after the node label, or hide that indicator.
+                </description>
                 <enumerationValues>
                     <enumerationValue key="left">Left</enumerationValue>
                     <enumerationValue key="right">Right</enumerationValue>
@@ -203,11 +268,16 @@
             </property>
             <property key="iconColor" type="string" required="false">
                 <caption>Color</caption>
-                <description>Optional CSS color for icons, such as #52606d or currentColor. Image icons retain their source colors.</description>
+                <description>
+                    Optional CSS color for icons, such as #52606d or currentColor. Image icons retain their source
+                    colors.
+                </description>
             </property>
             <property key="iconSpacing" type="integer" defaultValue="6">
                 <caption>Spacing (px)</caption>
-                <description>Space between the node type icon and its label. Values are limited to 0–24 px.</description>
+                <description>
+                    Space between the node type icon and its label. Values are limited to 0–24 px.
+                </description>
             </property>
         </propertyGroup>
         <propertyGroup caption="Toolbar">
@@ -231,6 +301,18 @@
                 <caption>Search placeholder</caption>
                 <description>Placeholder shown in the search field.</description>
             </property>
+            <property key="toolbarActionsPosition" type="enumeration" defaultValue="right">
+                <caption>Expand/Collapse All position</caption>
+                <description>
+                    Side of the toolbar the Expand All and Collapse All buttons are anchored to. They stay on this side
+                    even when the toolbar wraps onto two lines on a narrow screen (for example, with the search field,
+                    or when a scrollbar appears or disappears).
+                </description>
+                <enumerationValues>
+                    <enumerationValue key="left">Left</enumerationValue>
+                    <enumerationValue key="right">Right</enumerationValue>
+                </enumerationValues>
+            </property>
         </propertyGroup>
         <propertyGroup caption="Events &amp; Actions">
             <property key="onClick" type="action" dataSource="dataSource" required="false">
@@ -243,7 +325,9 @@
             </property>
             <property key="onSelection" type="action" dataSource="dataSource" required="false">
                 <caption>On selection</caption>
-                <description>Run this action when the selected node set changes, using the changed node as context.</description>
+                <description>
+                    Run this action when the selected node set changes, using the changed node as context.
+                </description>
             </property>
             <property key="onExpand" type="action" dataSource="dataSource" required="false">
                 <caption>On expand</caption>
@@ -269,7 +353,10 @@
             </property>
             <property key="selectedNodes" type="selection" dataSource="dataSource" required="true">
                 <caption>Selected node objects</caption>
-                <description>Required Mendix selection binding for selected datasource objects. Configure its cardinality to match Selection mode.</description>
+                <description>
+                    Required Mendix selection binding for selected datasource objects. Configure its cardinality to
+                    match Selection mode.
+                </description>
                 <selectionTypes>
                     <selectionType name="Single" />
                     <selectionType name="Multi" />
@@ -277,7 +364,10 @@
             </property>
             <property key="selectedNodeId" type="attribute" required="false">
                 <caption>Selected node ID output</caption>
-                <description>Optional string attribute that receives the selected node ID, or is cleared when selection becomes empty.</description>
+                <description>
+                    Optional string attribute that receives the selected node ID, or is cleared when selection becomes
+                    empty.
+                </description>
                 <attributeTypes>
                     <attributeType name="String" />
                 </attributeTypes>
