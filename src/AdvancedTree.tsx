@@ -1,4 +1,4 @@
-import { ReactElement, useEffect, useMemo, useState } from "react";
+import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import type { ListActionValue, ObjectItem } from "mendix";
 import { TreeView } from "./components/TreeView/TreeView";
 import type { TreeGridLabel } from "./components/TreeView/TreeView.types";
@@ -137,6 +137,43 @@ function ConfiguredFlatDatasourceTree({
         setAcceptedSnapshot({ key: snapshotKey, records: result.records, engine });
     }
 
+    const nodeIdsBySourceId = useMemo(
+        () => (acceptedSnapshot === null ? null : getNodeIdsBySourceId(acceptedSnapshot.engine)),
+        [acceptedSnapshot]
+    );
+    // Mendix owns the selection: what is highlighted is always derived from it, never from a second copy.
+    const controlledSelectedNodeIds = useMemo(() => {
+        if (props.selectedNodes === undefined || nodeIdsBySourceId === null) {
+            return undefined;
+        }
+        const items =
+            props.selectedNodes.type === "Multi"
+                ? props.selectedNodes.selection
+                : props.selectedNodes.selection === undefined
+                ? []
+                : [props.selectedNodes.selection];
+        const ids = items.flatMap(item => {
+            const nodeId = nodeIdsBySourceId.get(item.id);
+            return nodeId === undefined ? [] : [nodeId];
+        });
+        return new Set(props.selectionMode === "multiple" ? ids : ids.slice(0, 1));
+    }, [nodeIdsBySourceId, props.selectedNodes, props.selectionMode]);
+
+    // A selection action can be requested while the previous one is still running. Dropping it would leave the
+    // data (e.g. a helper object created by the action) out of step with the selected row, so keep the latest.
+    const pendingSelectionAction = useRef<{ kind: "select" | "deselect"; item: ObjectItem } | null>(null);
+    // Runs after every render: Mendix re-renders when an action finishes, which is when the queued one can start.
+    useEffect(() => {
+        const pending = pendingSelectionAction.current;
+        if (pending === null) {
+            return;
+        }
+        const action = pending.kind === "select" ? props.onSelection : props.onDeselection;
+        if (tryRunListAction(action, pending.item) !== "busy") {
+            pendingSelectionAction.current = null;
+        }
+    });
+
     useEffect(() => {
         if (acceptedSnapshot === null || props.selectedNodes === undefined) {
             return;
@@ -256,24 +293,32 @@ function ConfiguredFlatDatasourceTree({
                     onNodeDoubleClick={node => runListAction(props.onDoubleClick, node.source)}
                     onNodeExpand={node => runListAction(props.onExpand, node.source)}
                     onNodeCollapse={node => runListAction(props.onCollapse, node.source)}
-                    onNodeSelect={node => {
+                    selectedNodeIds={controlledSelectedNodeIds}
+                    onSelectionChange={change => {
                         const engine = acceptedSnapshot.engine;
-                        const selected = engine.getSelectedNodes();
-                        const selectedObjects = selected.flatMap(item =>
-                            item.source === undefined ? [] : [item.source]
-                        );
+                        const selectedObjects = change.nodeIds.flatMap(nodeId => {
+                            const source = engine.getNode(nodeId)?.source;
+                            return source === undefined ? [] : [source];
+                        });
                         if (props.selectedNodes !== undefined) {
                             setSelectedObjects(props.selectedNodes, selectedObjects);
                         }
-                        const outputNode = selected[0];
+                        const outputNodeId = change.nodeIds[0];
                         if (
                             props.selectedNodeId?.status === "available" &&
                             !props.selectedNodeId.readOnly &&
-                            props.selectedNodeId.value !== outputNode?.id
+                            props.selectedNodeId.value !== outputNodeId
                         ) {
-                            props.selectedNodeId.setValue(outputNode?.id);
+                            props.selectedNodeId.setValue(outputNodeId);
                         }
-                        runListAction(props.onSelection, node.source);
+                        const changedItem = change.node.source;
+                        if (changedItem !== undefined) {
+                            const action = change.type === "select" ? props.onSelection : props.onDeselection;
+                            pendingSelectionAction.current =
+                                tryRunListAction(action, changedItem) === "busy"
+                                    ? { kind: change.type, item: changedItem }
+                                    : null;
+                        }
                     }}
                     renderLabelContent={(label, node) => {
                         const source = node.source;
@@ -360,18 +405,29 @@ function getNodeIdsBySourceId(engine: TreeEngine<never, ObjectItem>): Map<string
 }
 
 function runListAction(action: ListActionValue | undefined, item: ObjectItem | undefined): void {
+    tryRunListAction(action, item);
+}
+
+type ListActionOutcome = "executed" | "skipped" | "busy";
+
+function tryRunListAction(action: ListActionValue | undefined, item: ObjectItem | undefined): ListActionOutcome {
     if (action === undefined || item === undefined) {
-        return;
+        return "skipped";
     }
     try {
         const actionValue = action.get(item);
-        if (!actionValue.canExecute || actionValue.isExecuting) {
-            return;
+        if (actionValue.isExecuting) {
+            return "busy";
+        }
+        if (!actionValue.canExecute) {
+            return "skipped";
         }
         actionValue.execute();
+        return "executed";
     } catch (error) {
         // Mendix ActionValue.execute returns void; asynchronous action failures are handled by the Mendix runtime.
         console.error("Advanced Tree action failed to start.", error);
+        return "skipped";
     }
 }
 

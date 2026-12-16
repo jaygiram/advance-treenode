@@ -396,6 +396,63 @@ describe("Advanced Tree Mendix selection and actions", () => {
         }
     });
 
+    it("runs On deselection (not On selection) when a selected row is deselected", () => {
+        const selected: ObjectItem[] = [];
+        const deselected: ObjectItem[] = [];
+        let currentSelection: ObjectItem | undefined;
+        const tree = mount(
+            createProps({
+                allowDeselection: true,
+                selectedNodes: {
+                    type: "Single",
+                    get selection() {
+                        return currentSelection;
+                    },
+                    setSelection: (value: ObjectItem | undefined) => {
+                        currentSelection = value;
+                    },
+                    setKeepSelection: () => undefined
+                } as unknown as AdvancedTreeContainerProps["selectedNodes"],
+                onSelection: createAction(() => undefined, selected),
+                onDeselection: createAction(() => undefined, deselected)
+            })
+        );
+        try {
+            act(() => getRow(tree.container, parent.id).click());
+            act(() => getRow(tree.container, parent.id).click());
+            assert.deepEqual(selected, [parent]);
+            assert.deepEqual(deselected, [parent]);
+        } finally {
+            unmount(tree);
+        }
+    });
+
+    it("keeps a selection action requested while the previous one is still executing and runs it afterwards", () => {
+        let executeCount = 0;
+        const makeAction = (isExecuting: boolean): AdvancedTreeContainerProps["onSelection"] =>
+            ({
+                get: () => ({
+                    canExecute: true,
+                    isExecuting,
+                    execute: () => {
+                        executeCount++;
+                    }
+                })
+            }) as unknown as AdvancedTreeContainerProps["onSelection"];
+        const props = createProps({ onSelection: makeAction(true) });
+        const tree = mount(props);
+        try {
+            act(() => getRow(tree.container, parent.id).click());
+            assert.equal(executeCount, 0);
+            act(() => tree.root.render(createElement(AdvancedTree, { ...props, onSelection: makeAction(false) })));
+            assert.equal(executeCount, 1);
+            act(() => tree.root.render(createElement(AdvancedTree, { ...props, onSelection: makeAction(false) })));
+            assert.equal(executeCount, 1);
+        } finally {
+            unmount(tree);
+        }
+    });
+
     it("does not let a synchronous Mendix action error escape the interaction", () => {
         let executeCount = 0;
         let loggedCount = 0;

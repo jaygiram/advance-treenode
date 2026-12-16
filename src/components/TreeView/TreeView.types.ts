@@ -13,6 +13,14 @@ import type { WebIcon } from "mendix";
 export type TreeIconKind = "folder" | "file" | "expanded" | "collapsed";
 export type TreeIconPlacement = "left" | "right" | "none";
 export type TreeSelectionMode = "single" | "multiple";
+
+export interface TreeSelectionChange<TMetadata = unknown, TSource = unknown> {
+    /** The complete selection that results from this interaction. */
+    nodeIds: string[];
+    /** The node whose selected state changed. */
+    node: TreeNode<TMetadata, TSource>;
+    type: "select" | "deselect";
+}
 export type TreeTextWrapping = "wrap" | "noWrap";
 
 export interface TreeIconOptions {
@@ -64,6 +72,10 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
     toolbarActionsPosition?: "left" | "right";
     selectionMode?: TreeSelectionMode;
     allowDeselection?: boolean;
+    /** When provided, the tree is controlled: these node ids are the selection, the engine's own selection
+     *  state is ignored for display and clicks only report the requested change via onSelectionChange. */
+    selectedNodeIds?: ReadonlySet<string>;
+    onSelectionChange?: (change: TreeSelectionChange<TMetadata, TSource>) => void;
     renderNodeHeader?: (node: TreeNode<TMetadata, TSource>) => ReactNode;
     renderLabelContent?: (label: TreeGridLabel, node: TreeNode<TMetadata, TSource>) => ReactNode;
     renderExpandedContent?: (node: TreeNode<TMetadata, TSource>) => ReactNode;

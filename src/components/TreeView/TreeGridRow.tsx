@@ -139,8 +139,6 @@ export function TreeGridRow<TMetadata, TSource>({
                               role="gridcell"
                               aria-colindex={index + 2}
                               style={{ gridColumn: `${index + 2}` }}
-                              onClick={event => event.stopPropagation()}
-                              onDoubleClick={event => event.stopPropagation()}
                           >
                               <div className="advanced-tree__cell-content">{renderLabelContent?.(label, node)}</div>
                           </div>

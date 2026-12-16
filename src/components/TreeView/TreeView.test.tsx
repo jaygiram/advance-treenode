@@ -325,6 +325,144 @@ describe("TreeView selection and events", () => {
         }
     });
 
+    describe("row-wide selection", () => {
+        const gridLabels = [{ id: "part", caption: "Part", width: 120, flexible: true, hasContent: true }];
+        const twoRoots = [
+            { id: "a", parentId: null, label: "A" },
+            { id: "b", parentId: null, label: "B" }
+        ];
+
+        it("selects the row when a data cell, the level or the header text is clicked", () => {
+            const engine = createEngine(twoRoots);
+            const tree = mountTree(engine, {
+                layout: "grid",
+                labels: gridLabels,
+                renderLabelContent: (_label: unknown, node: { id: string }) =>
+                    createElement("span", { className: "plain-cell" }, `cell ${node.id}`)
+            });
+            try {
+                click(getRow(tree.container, "a").querySelector(".plain-cell") as HTMLElement);
+                assert.deepEqual(Array.from(engine.getState().selectedNodeIds), ["a"]);
+                click(getRow(tree.container, "b").querySelector(".advanced-tree__level") as HTMLElement);
+                assert.deepEqual(Array.from(engine.getState().selectedNodeIds), ["b"]);
+                click(getRow(tree.container, "a").querySelector(".advanced-tree__custom-header") as HTMLElement);
+                assert.deepEqual(Array.from(engine.getState().selectedNodeIds), ["a"]);
+            } finally {
+                unmountTree(tree);
+            }
+        });
+
+        it("does not select when the click lands on an element opted out with advanced-tree-ignore-click", () => {
+            const engine = createEngine(twoRoots);
+            const tree = mountTree(engine, {
+                layout: "grid",
+                labels: gridLabels,
+                renderLabelContent: () => createElement("span", { className: "advanced-tree-ignore-click" }, "skip")
+            });
+            try {
+                click(getRow(tree.container, "a").querySelector(".advanced-tree-ignore-click") as HTMLElement);
+                assert.equal(engine.getState().selectedNodeIds.size, 0);
+            } finally {
+                unmountTree(tree);
+            }
+        });
+
+        it("does not toggle selection a second time on the 2nd click of a double-click", () => {
+            const engine = createEngine(twoRoots);
+            const tree = mountTree(engine, { layout: "grid", allowDeselection: true });
+            try {
+                const row = getRow(tree.container, "a");
+                act(() => {
+                    row.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail: 1 }));
+                    row.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail: 2 }));
+                });
+                assert.deepEqual(Array.from(engine.getState().selectedNodeIds), ["a"]);
+            } finally {
+                unmountTree(tree);
+            }
+        });
+
+        it("lets Ctrl/Cmd+click deselect even when Allow deselection is off", () => {
+            const engine = createEngine(twoRoots);
+            const tree = mountTree(engine, { layout: "grid", allowDeselection: false });
+            try {
+                const row = getRow(tree.container, "a");
+                click(row);
+                click(row);
+                assert.deepEqual(Array.from(engine.getState().selectedNodeIds), ["a"]);
+                act(() => {
+                    row.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, ctrlKey: true }));
+                });
+                assert.equal(engine.getState().selectedNodeIds.size, 0);
+            } finally {
+                unmountTree(tree);
+            }
+        });
+    });
+
+    describe("controlled selection", () => {
+        const records = [
+            { id: "a", parentId: null, label: "A" },
+            { id: "b", parentId: null, label: "B" }
+        ];
+
+        it("derives highlighting from the selectedNodeIds prop and reports requested changes without mutating the engine", () => {
+            const engine = createEngine(records);
+            const changes: Array<{ nodeIds: string[]; type: string; node: string }> = [];
+            const tree = mountTree(engine, {
+                layout: "grid",
+                selectedNodeIds: new Set(["a"]),
+                onSelectionChange: (change: { nodeIds: string[]; type: string; node: { id: string } }) =>
+                    changes.push({ nodeIds: change.nodeIds, type: change.type, node: change.node.id })
+            });
+            try {
+                assert.equal(getRow(tree.container, "a").getAttribute("aria-selected"), "true");
+                assert.equal(getRow(tree.container, "b").getAttribute("aria-selected"), "false");
+                click(getRow(tree.container, "b"));
+                assert.deepEqual(changes, [{ nodeIds: ["b"], type: "select", node: "b" }]);
+                assert.equal(engine.getState().selectedNodeIds.size, 0);
+                assert.equal(getRow(tree.container, "a").getAttribute("aria-selected"), "true");
+            } finally {
+                unmountTree(tree);
+            }
+        });
+
+        it("builds rapid clicks on the last requested selection before the prop catches up (multiple mode)", () => {
+            const engine = createEngine(records);
+            const changes: string[][] = [];
+            const tree = mountTree(engine, {
+                layout: "grid",
+                selectionMode: "multiple",
+                selectedNodeIds: new Set<string>(),
+                onSelectionChange: (change: { nodeIds: string[] }) => changes.push(change.nodeIds)
+            });
+            try {
+                click(getRow(tree.container, "a"));
+                click(getRow(tree.container, "b"));
+                assert.deepEqual(changes, [["a"], ["a", "b"]]);
+            } finally {
+                unmountTree(tree);
+            }
+        });
+
+        it("reports a deselect with the remaining selection", () => {
+            const engine = createEngine(records);
+            const changes: Array<{ nodeIds: string[]; type: string }> = [];
+            const tree = mountTree(engine, {
+                layout: "grid",
+                allowDeselection: true,
+                selectedNodeIds: new Set(["a"]),
+                onSelectionChange: (change: { nodeIds: string[]; type: string }) => changes.push(change)
+            });
+            try {
+                click(getRow(tree.container, "a"));
+                assert.deepEqual(changes.map(change => [change.nodeIds, change.type]), [[[], "deselect"]]);
+            } finally {
+                unmountTree(tree);
+            }
+        });
+    });
+
     it("applies Expand All and Collapse All to eligible parents and disables inactive controls", () => {
         const engine = createEngine([
             { id: "root", parentId: null, label: "Root" },

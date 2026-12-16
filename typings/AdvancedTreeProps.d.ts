@@ -94,6 +94,7 @@ export interface AdvancedTreeContainerProps {
     onClick?: ListActionValue;
     onDoubleClick?: ListActionValue;
     onSelection?: ListActionValue;
+    onDeselection?: ListActionValue;
     onExpand?: ListActionValue;
     onCollapse?: ListActionValue;
     selectionMode: SelectionModeEnum;
@@ -167,6 +168,7 @@ export interface AdvancedTreePreviewProps {
     onClick: {} | null;
     onDoubleClick: {} | null;
     onSelection: {} | null;
+    onDeselection: {} | null;
     onExpand: {} | null;
     onCollapse: {} | null;
     selectionMode: SelectionModeEnum;

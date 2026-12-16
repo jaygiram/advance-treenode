@@ -60,6 +60,8 @@ export function TreeView<TMetadata, TSource>({
     toolbarActionsPosition = "right",
     selectionMode = "single",
     allowDeselection = false,
+    selectedNodeIds: controlledSelectedNodeIds,
+    onSelectionChange,
     renderNodeHeader,
     renderLabelContent,
     renderExpandedContent,
@@ -71,6 +73,11 @@ export function TreeView<TMetadata, TSource>({
     onNodeCollapse
 }: TreeViewProps<TMetadata, TSource>): ReactElement {
     const state = useTreeEngine(engine);
+    const isSelectionControlled = controlledSelectedNodeIds !== undefined;
+    // Selection we asked the owner for but whose prop has not arrived yet. Rapid clicks build on it instead of on
+    // the stale prop, so two quick clicks cannot overwrite each other.
+    const requestedSelection = useRef<{ base: ReadonlySet<string>; ids: ReadonlySet<string> } | null>(null);
+    const effectiveSelectedNodeIds = controlledSelectedNodeIds ?? state.selectedNodeIds;
     const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
     const [collapsingNodeIds, setCollapsingNodeIds] = useState<ReadonlySet<string>>(() => new Set());
     const rowRefs = useRef(new Map<string, HTMLDivElement>());
@@ -87,7 +94,7 @@ export function TreeView<TMetadata, TSource>({
         () =>
             (filteredNodes ?? engine.getVisibleNodes()).map(node => {
                 const expanded = state.expandedNodeIds.has(node.id);
-                const selected = state.selectedNodeIds.has(node.id);
+                const selected = effectiveSelectedNodeIds.has(node.id);
                 if (query !== "") {
                     return { ...node, expanded: node.children.length > 0 || expanded, selected };
                 }
@@ -95,11 +102,11 @@ export function TreeView<TMetadata, TSource>({
                     ? node
                     : { ...node, expanded, selected };
             }),
-        [engine, filteredNodes, query, state]
+        [effectiveSelectedNodeIds, engine, filteredNodes, query, state]
     );
 
     useLayoutEffect(() => {
-        if (selectionMode === "multiple") {
+        if (selectionMode === "multiple" || isSelectionControlled) {
             return;
         }
         const selectedNodeIds = engine.getState().selectedNodeIds;
@@ -113,7 +120,7 @@ export function TreeView<TMetadata, TSource>({
                 engine.deselectNode(nodeId);
             }
         });
-    }, [engine, selectionMode]);
+    }, [engine, isSelectionControlled, selectionMode]);
 
     const visibleNodeById = useMemo(() => new Map(visibleNodes.map(node => [node.id, node])), [visibleNodes]);
     const visibleIndexById = useMemo(
@@ -433,31 +440,52 @@ export function TreeView<TMetadata, TSource>({
     }, [effectiveFocusedNodeId, focusedNodeId]);
 
     const selectNode = useCallback(
-        (nodeId: string): void => {
+        (nodeId: string, options: { toggle?: boolean } = {}): void => {
             const node = engine.getNode(nodeId);
             if (node === undefined || node.disabled) {
                 return;
             }
 
-            const selectedNodeIds = engine.getState().selectedNodeIds;
-            const isSelected = selectedNodeIds.has(nodeId);
-            if (isSelected && !allowDeselection) {
+            const pendingRequest = requestedSelection.current;
+            const currentIds =
+                controlledSelectedNodeIds === undefined
+                    ? engine.getState().selectedNodeIds
+                    : pendingRequest !== null && pendingRequest.base === controlledSelectedNodeIds
+                    ? pendingRequest.ids
+                    : controlledSelectedNodeIds;
+            const isSelected = currentIds.has(nodeId);
+            if (isSelected && !allowDeselection && options.toggle !== true) {
                 return;
             }
 
+            const nextIds = new Set(isSelected || selectionMode === "multiple" ? currentIds : []);
             if (isSelected) {
-                engine.deselectNode(nodeId);
-                onNodeSelect?.(node);
+                nextIds.delete(nodeId);
+            } else {
+                nextIds.add(nodeId);
+            }
+            const type = isSelected ? "deselect" : "select";
+
+            if (controlledSelectedNodeIds !== undefined) {
+                // Controlled: the owner (Mendix selection) applies the change; we never mutate our own copy.
+                requestedSelection.current = { base: controlledSelectedNodeIds, ids: nextIds };
+                onSelectionChange?.({ nodeIds: Array.from(nextIds), node, type });
                 return;
             }
 
-            if (selectionMode === "single") {
+            if (selectionMode === "single" && !isSelected) {
                 engine.clearSelection();
             }
-            engine.selectNode(nodeId);
-            onNodeSelect?.(engine.getNode(nodeId) ?? node);
+            if (isSelected) {
+                engine.deselectNode(nodeId);
+            } else {
+                engine.selectNode(nodeId);
+            }
+            const updatedNode = engine.getNode(nodeId) ?? node;
+            onSelectionChange?.({ nodeIds: Array.from(nextIds), node: updatedNode, type });
+            onNodeSelect?.(updatedNode);
         },
-        [allowDeselection, engine, onNodeSelect, selectionMode]
+        [allowDeselection, controlledSelectedNodeIds, engine, onNodeSelect, onSelectionChange, selectionMode]
     );
 
     const expandNode = useCallback(
@@ -593,9 +621,14 @@ export function TreeView<TMetadata, TSource>({
                 return;
             }
 
+            // The 2nd click of a double-click must not toggle selection/expansion a second time.
+            const isRepeatedClick = event.detail > 1;
             focusNode(node.id);
             onNodeClick?.(engine.getNode(node.id) ?? node);
-            selectNode(node.id);
+            if (isRepeatedClick) {
+                return;
+            }
+            selectNode(node.id, { toggle: event.ctrlKey || event.metaKey });
             if (effectiveOpenNodeWhen === "header" && isNodeHeaderTarget(event, layout)) {
                 toggleNode(node.id);
             }
@@ -769,7 +802,7 @@ export function TreeView<TMetadata, TSource>({
                                 rowRefs.current.set(node.id, element);
                             }
                         }}
-                        selected={state.selectedNodeIds.has(node.id)}
+                        selected={effectiveSelectedNodeIds.has(node.id)}
                         tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
                     />
                 );
@@ -865,7 +898,7 @@ export function TreeView<TMetadata, TSource>({
                                     rowRefs.current.set(node.id, element);
                                 }
                             }}
-                            selected={state.selectedNodeIds.has(node.id)}
+                            selected={effectiveSelectedNodeIds.has(node.id)}
                             setSize={siblingPositions.get(node.id)?.setSize ?? 1}
                             tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
                         />
@@ -886,7 +919,7 @@ function isInteractiveWidgetTarget(event: ReactMouseEvent<HTMLDivElement>): bool
     return (
         target !== undefined &&
         target.closest(
-            "button, a, input, select, textarea, [role='button'], [role='link'], [contenteditable='true']"
+            "button, a, input, select, textarea, [role='button'], [role='link'], [contenteditable='true'], .advanced-tree-ignore-click"
         ) !== null
     );
 }

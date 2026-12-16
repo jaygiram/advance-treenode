@@ -326,7 +326,15 @@
             <property key="onSelection" type="action" dataSource="dataSource" required="false">
                 <caption>On selection</caption>
                 <description>
-                    Run this action when the selected node set changes, using the changed node as context.
+                    Run this action when a node becomes selected, using that node as context. If the previous
+                    selection action is still running, the latest one runs as soon as it finishes.
+                </description>
+            </property>
+            <property key="onDeselection" type="action" dataSource="dataSource" required="false">
+                <caption>On deselection</caption>
+                <description>
+                    Run this action when a node is deselected (Allow deselection, or Ctrl/Cmd+click), using that node
+                    as context. Selecting a different node in Single mode does not run it.
                 </description>
             </property>
             <property key="onExpand" type="action" dataSource="dataSource" required="false">

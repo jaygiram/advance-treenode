@@ -103,6 +103,7 @@ function createProps(overrides: Partial<AdvancedTreePreviewProps> = {}): Advance
         onClick: null,
         onDoubleClick: null,
         onSelection: null,
+        onDeselection: null,
         onExpand: null,
         onCollapse: null,
         selectionMode: "single",
