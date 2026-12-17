@@ -352,6 +352,28 @@ describe("TreeView selection and events", () => {
             }
         });
 
+        it("selects the row when a Mendix container with its own On click (div role=button) is clicked, and still runs that click", () => {
+            const engine = createEngine(twoRoots);
+            let containerClicks = 0;
+            const tree = mountTree(engine, {
+                layout: "grid",
+                labels: gridLabels,
+                renderLabelContent: () =>
+                    createElement(
+                        "div",
+                        { className: "mx-container", role: "button", tabIndex: 0, onClick: () => containerClicks++ },
+                        createElement("span", { className: "inner" }, "x")
+                    )
+            });
+            try {
+                click(getRow(tree.container, "a").querySelector(".inner") as HTMLElement);
+                assert.deepEqual(Array.from(engine.getState().selectedNodeIds), ["a"]);
+                assert.equal(containerClicks, 1);
+            } finally {
+                unmountTree(tree);
+            }
+        });
+
         it("does not select when the click lands on an element opted out with advanced-tree-ignore-click", () => {
             const engine = createEngine(twoRoots);
             const tree = mountTree(engine, {

@@ -919,7 +919,10 @@ function isInteractiveWidgetTarget(event: ReactMouseEvent<HTMLDivElement>): bool
     return (
         target !== undefined &&
         target.closest(
-            "button, a, input, select, textarea, [role='button'], [role='link'], [contenteditable='true'], .advanced-tree-ignore-click"
+            // Native controls keep their own click. A div/span with role="button" is how Mendix renders a container
+            // with an On click action; it is part of the row, so the click still selects the row (and the container's
+            // own action still runs, because the event keeps bubbling).
+            "button, a, input, select, textarea, [role='link'], [contenteditable='true'], .advanced-tree-ignore-click"
         ) !== null
     );
 }
