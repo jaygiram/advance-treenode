@@ -60,10 +60,11 @@ export function TreeView<TMetadata, TSource>({
     toolbarActionsPosition = "right",
     selectionMode = "single",
     allowDeselection = false,
-    selectedNodeIds: controlledSelectedNodeIds,
-    onSelectionChange,
-    checkedNodeIds: controlledCheckedNodeIds,
-    onCheckedChange,
+  selectedNodeIds: controlledSelectedNodeIds,
+onSelectionChange,
+showCheckboxes = true,
+checkedNodeIds: controlledCheckedNodeIds,
+onCheckedChange,
     enableHierarchyColumnResize = true,
     hierarchyColumnDefaultWidth = 280,
     hierarchyColumnMinWidth = 180,
@@ -985,8 +986,9 @@ export function TreeView<TMetadata, TSource>({
                             }
                         }}
                         selected={effectiveSelectedNodeIds.has(node.id)}
-                        checked={effectiveCheckedNodeIds.has(node.id)}
-                        onCheckedChange={checked => changeCheckedNode(node.id, checked)}
+showCheckbox={showCheckboxes}
+checked={effectiveCheckedNodeIds.has(node.id)}
+onCheckedChange={checked => changeCheckedNode(node.id, checked)}
                         tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
                     />
                 );

@@ -81,9 +81,10 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
     /** When provided, the tree is controlled: these node ids are the selection, the engine's own selection
      *  state is ignored for display and clicks only report the requested change via onSelectionChange. */
     selectedNodeIds?: ReadonlySet<string>;
-    onSelectionChange?: (change: TreeSelectionChange<TMetadata, TSource>) => void;
-    checkedNodeIds?: ReadonlySet<string>;
-    onCheckedChange?: (change: TreeCheckedChange<TMetadata, TSource>) => void;
+onSelectionChange?: (change: TreeSelectionChange<TMetadata, TSource>) => void;
+showCheckboxes?: boolean;
+checkedNodeIds?: ReadonlySet<string>;
+onCheckedChange?: (change: TreeCheckedChange<TMetadata, TSource>) => void;
     enableHierarchyColumnResize?: boolean;
     hierarchyColumnDefaultWidth?: number;
     hierarchyColumnMinWidth?: number;
@@ -117,6 +118,7 @@ export interface TreeNodeRowProps<TMetadata = unknown, TSource = unknown> {
     positionInSet: number;
     rowRef: RefCallback<HTMLDivElement>;
     selected?: boolean;
+    showCheckbox?: boolean;
     setSize: number;
     tabIndex: number;
     searchQuery?: string;

@@ -19,8 +19,8 @@ import "./ui/AdvancedTree.css";
 
 type AdvancedTreePropsWithCheckbox = AdvancedTreeContainerProps & {
     checkedAttribute?: ListAttributeValue<boolean>;
+    showCheckboxes?: boolean;
 };
-
 const DEFAULT_HIERARCHY_CAPTION = "Tree / Level";
 const AUTO_FILL_MIN_WIDTH = 120;
 const MIN_MANUAL_WIDTH = 40;
@@ -35,6 +35,7 @@ interface AcceptedDatasourceSnapshot {
 
 export function AdvancedTree(props: AdvancedTreePropsWithCheckbox): ReactElement {
     const configurationKey = JSON.stringify([
+        
         props.hierarchyMode,
         props.hierarchyMode === "association" ? props.parentAssociation?.id ?? null : null,
         props.hierarchyMode === "attribute" ? props.nodeIdStrategy : null,
@@ -325,9 +326,10 @@ function ConfiguredFlatDatasourceTree({
                     onNodeDoubleClick={node => runListAction(props.onDoubleClick, node.source)}
                     onNodeExpand={node => runListAction(props.onExpand, node.source)}
                     onNodeCollapse={node => runListAction(props.onCollapse, node.source)}
-                    selectedNodeIds={controlledSelectedNodeIds}
-                    checkedNodeIds={controlledCheckedNodeIds}
-                    onCheckedChange={change => {
+                  selectedNodeIds={controlledSelectedNodeIds}
+showCheckboxes={props.showCheckboxes ?? true}
+checkedNodeIds={controlledCheckedNodeIds}
+onCheckedChange={change => {
                         if (props.checkedAttribute === undefined) {
                             return;
                         }

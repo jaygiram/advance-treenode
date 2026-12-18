@@ -91,6 +91,7 @@ export interface AdvancedTreeContainerProps {
     showCollapseAll: boolean;
     searchPlaceholder: string;
     toolbarActionsPosition: ToolbarActionsPositionEnum;
+    showCheckboxes: boolean;
     checkedAttribute?: ListAttributeValue<boolean>;
     onClick?: ListActionValue;
     onDoubleClick?: ListActionValue;
@@ -171,6 +172,7 @@ export interface AdvancedTreePreviewProps {
     showCollapseAll: boolean;
     searchPlaceholder: string;
     toolbarActionsPosition: ToolbarActionsPositionEnum;
+    showCheckboxes: boolean;
     checkedAttribute: string;
     onClick: {} | null;
     onDoubleClick: {} | null;

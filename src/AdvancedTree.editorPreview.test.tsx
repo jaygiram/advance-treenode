@@ -100,8 +100,9 @@ function createProps(overrides: Partial<AdvancedTreePreviewProps> = {}): Advance
         showCollapseAll: true,
         searchPlaceholder: "Search nodes...",
         toolbarActionsPosition: "right",
-        checkedAttribute: "",
-        onClick: null,
+       checkedAttribute: "",
+showCheckboxes: true,
+onClick: null,
         onDoubleClick: null,
         onSelection: null,
         onDeselection: null,
@@ -119,6 +120,7 @@ function createProps(overrides: Partial<AdvancedTreePreviewProps> = {}): Advance
         hierarchyColumnMaxWidth: 600,
         persistHierarchyColumnWidth: true,
         labels: [],
+        
         ...overrides
     };
 }

@@ -352,8 +352,16 @@
                 </enumerationValues>
             </property>
         </propertyGroup>
-        
+
         <propertyGroup caption="Checkboxes">
+        <property key="showCheckboxes"
+          type="boolean"
+          defaultValue="true">
+    <caption>Show checkboxes</caption>
+    <description>
+        Show or hide checkboxes for tree nodes.
+    </description>
+</property>
             <property key="checkedAttribute" type="attribute" dataSource="dataSource" required="false">
                 <caption>Checkbox state</caption>
                 <description>

@@ -48,6 +48,7 @@ export function TreeGridRow<TMetadata, TSource>({
     rowRef,
     selected = node.selected,
     checked = false,
+    showCheckbox = true,
     onCheckedChange,
     tabIndex,
     searchQuery = "",
@@ -101,9 +102,8 @@ export function TreeGridRow<TMetadata, TSource>({
             <div
                 ref={rowRef}
                 data-tree-node-id={node.id}
-                className={`advanced-tree__row${rowStyle ? " advanced-tree__row--virtual" : ""}${
-                    node.disabled ? " advanced-tree__row--disabled" : ""
-                }${collapsing ? " advanced-tree__row--collapsing" : ""}`}
+                className={`advanced-tree__row${rowStyle ? " advanced-tree__row--virtual" : ""}${node.disabled ? " advanced-tree__row--disabled" : ""
+                    }${collapsing ? " advanced-tree__row--collapsing" : ""}`}
                 role="row"
                 aria-level={node.level + 1}
                 aria-expanded={node.expandable ? node.expanded : undefined}
@@ -120,18 +120,20 @@ export function TreeGridRow<TMetadata, TSource>({
             >
                 <div className="advanced-tree__hierarchy-cell" role="gridcell" aria-colindex={1}>
                     <span className="advanced-tree__indentation" style={indentStyle} aria-hidden="true"></span>
-                    <input
+                    {showCheckbox && (<input
                         type="checkbox"
+                        checked={checked}
+                        onChange={event => onCheckedChange?.(event.currentTarget.checked)}
                         className="advanced-tree__checkbox"
                         aria-label={`${checked ? "Uncheck" : "Check"} ${node.label}`}
-                        checked={checked}
+
                         disabled={node.disabled}
                         onClick={event => event.stopPropagation()}
                         onKeyDown={event => event.stopPropagation()}
                         onKeyUp={event => event.stopPropagation()}
                         onDoubleClick={event => event.stopPropagation()}
-                        onChange={event => onCheckedChange?.(event.currentTarget.checked)}
-                    />
+
+                    />)}
                     {icons.placement === "left" && toggle}
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
                         {hierarchyLevelContent ?? node.level + 1}
@@ -149,30 +151,30 @@ export function TreeGridRow<TMetadata, TSource>({
                 </div>
                 {renderLabelCells
                     ? labels.map((label, index) => (
-                          <div
-                              key={label.id}
-                              className="advanced-tree__label-cell"
-                              role="gridcell"
-                              aria-colindex={index + 2}
-                              style={{ gridColumn: `${index + 2}` }}
-                          >
-                              <div className="advanced-tree__cell-content">{renderLabelContent?.(label, node)}</div>
-                          </div>
-                      ))
+                        <div
+                            key={label.id}
+                            className="advanced-tree__label-cell"
+                            role="gridcell"
+                            aria-colindex={index + 2}
+                            style={{ gridColumn: `${index + 2}` }}
+                        >
+                            <div className="advanced-tree__cell-content">{renderLabelContent?.(label, node)}</div>
+                        </div>
+                    ))
                     : legacyHeaderMode && (
-                          <div
-                              className="advanced-tree__custom-header-cell"
-                              style={{ gridColumn: `2 / span ${customHeaderSpan}` }}
-                              role="gridcell"
-                              aria-colindex={2}
-                              aria-colspan={labelCount || customHeaderTrackCount || 1}
-                              data-advanced-tree-node-header="true"
-                          >
-                              <div className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}>
-                                  {headerContent}
-                              </div>
-                          </div>
-                      )}
+                        <div
+                            className="advanced-tree__custom-header-cell"
+                            style={{ gridColumn: `2 / span ${customHeaderSpan}` }}
+                            role="gridcell"
+                            aria-colindex={2}
+                            aria-colspan={labelCount || customHeaderTrackCount || 1}
+                            data-advanced-tree-node-header="true"
+                        >
+                            <div className={`advanced-tree__custom-header advanced-tree__text--${hierarchyWrapping}`}>
+                                {headerContent}
+                            </div>
+                        </div>
+                    )}
             </div>
             {hasExpandedContent && (
                 <div className="advanced-tree__expanded-row advanced-tree__expanded-row--grid" role="presentation">
