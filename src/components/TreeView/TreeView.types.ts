@@ -21,6 +21,12 @@ export interface TreeSelectionChange<TMetadata = unknown, TSource = unknown> {
     node: TreeNode<TMetadata, TSource>;
     type: "select" | "deselect";
 }
+
+export interface TreeCheckedChange<TMetadata = unknown, TSource = unknown> {
+    nodeIds: string[];
+    node: TreeNode<TMetadata, TSource>;
+    checked: boolean;
+}
 export type TreeTextWrapping = "wrap" | "noWrap";
 
 export interface TreeIconOptions {
@@ -76,6 +82,14 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
      *  state is ignored for display and clicks only report the requested change via onSelectionChange. */
     selectedNodeIds?: ReadonlySet<string>;
     onSelectionChange?: (change: TreeSelectionChange<TMetadata, TSource>) => void;
+    checkedNodeIds?: ReadonlySet<string>;
+    onCheckedChange?: (change: TreeCheckedChange<TMetadata, TSource>) => void;
+    enableHierarchyColumnResize?: boolean;
+    hierarchyColumnDefaultWidth?: number;
+    hierarchyColumnMinWidth?: number;
+    hierarchyColumnMaxWidth?: number;
+    persistHierarchyColumnWidth?: boolean;
+    hierarchyColumnStorageKey?: string;
     renderNodeHeader?: (node: TreeNode<TMetadata, TSource>) => ReactNode;
     renderLabelContent?: (label: TreeGridLabel, node: TreeNode<TMetadata, TSource>) => ReactNode;
     renderExpandedContent?: (node: TreeNode<TMetadata, TSource>) => ReactNode;

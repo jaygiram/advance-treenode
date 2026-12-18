@@ -15,7 +15,7 @@ let TreeViewComponent: TreeViewComponentType;
 const originalCssLoader = require.extensions[".css"];
 
 before(async () => {
-    dom = new JSDOM("<!doctype html><html><body></body></html>");
+    dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
     Object.defineProperty(globalThis, "window", { configurable: true, value: dom.window });
     Object.defineProperty(globalThis, "document", { configurable: true, value: dom.window.document });
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: dom.window.navigator });
@@ -478,7 +478,10 @@ describe("TreeView selection and events", () => {
             });
             try {
                 click(getRow(tree.container, "a"));
-                assert.deepEqual(changes.map(change => [change.nodeIds, change.type]), [[[], "deselect"]]);
+                assert.deepEqual(
+                    changes.map(change => [change.nodeIds, change.type]),
+                    [[[], "deselect"]]
+                );
             } finally {
                 unmountTree(tree);
             }
@@ -1043,7 +1046,7 @@ describe("TreeView grid layout", () => {
             const content = grid.querySelector(".advanced-tree__content");
             assert.ok(content instanceof dom.window.HTMLElement);
             const gridTemplate = content.style.getPropertyValue("--advanced-tree-grid-columns");
-            assert.equal(gridTemplate, "minmax(260px, 320px) minmax(120px, 1fr) 160px minmax(120px, 1fr)");
+            assert.equal(gridTemplate, "280px minmax(120px, 1fr) 160px minmax(120px, 1fr)");
 
             const headers = grid.querySelectorAll('[role="columnheader"]');
             assert.deepEqual(
@@ -1245,19 +1248,190 @@ describe("TreeView header-only grid labels", () => {
         try {
             const soloContent = withoutLabels.container.querySelector(".advanced-tree__content");
             assert.ok(soloContent instanceof dom.window.HTMLElement);
-            assert.equal(soloContent.style.getPropertyValue("--advanced-tree-grid-columns"), "minmax(260px, 1fr)");
+            assert.equal(soloContent.style.getPropertyValue("--advanced-tree-grid-columns"), "280px");
             assert.ok(soloContent.classList.contains("advanced-tree__content--single-column"));
 
             const multiContent = withLabels.container.querySelector(".advanced-tree__content");
             assert.ok(multiContent instanceof dom.window.HTMLElement);
             assert.equal(
                 multiContent.style.getPropertyValue("--advanced-tree-grid-columns"),
-                "minmax(260px, 320px) minmax(120px, 1fr)"
+                "280px minmax(120px, 1fr)"
             );
             assert.equal(multiContent.classList.contains("advanced-tree__content--single-column"), false);
         } finally {
             unmountTree(withoutLabels);
             unmountTree(withLabels);
+        }
+    });
+});
+
+describe("TreeView independent checkboxes and hierarchy resizing", () => {
+    const checkboxRecords: readonly FlatTreeRecord[] = [
+        { id: "root", parentId: null, label: "Root", disabled: false, expanded: true },
+        { id: "child", parentId: "root", label: "Child", disabled: false },
+        { id: "disabled", parentId: null, label: "Disabled", disabled: true }
+    ];
+
+    it("checks nodes independently without changing row selection or expansion", () => {
+        const engine = createEngine(checkboxRecords);
+        const checkedChanges: Array<{ nodeIds: string[]; checked: boolean }> = [];
+        let selectionChanges = 0;
+        let expansionChanges = 0;
+        const tree = mountTree(engine, {
+            layout: "grid",
+            showIcons: false,
+            checkedNodeIds: new Set(),
+            selectedNodeIds: new Set(["root"]),
+            onCheckedChange: (change: { nodeIds: string[]; checked: boolean }) => checkedChanges.push(change),
+            onSelectionChange: () => {
+                selectionChanges++;
+            },
+            onNodeExpand: () => {
+                expansionChanges++;
+            }
+        });
+
+        try {
+            const rootCheckbox = getRow(tree.container, "root").querySelector(
+                ".advanced-tree__checkbox"
+            ) as HTMLInputElement;
+            const childCheckbox = getRow(tree.container, "child").querySelector(
+                ".advanced-tree__checkbox"
+            ) as HTMLInputElement;
+            click(rootCheckbox);
+            click(childCheckbox);
+
+            assert.deepEqual(
+                checkedChanges.map(change => change.nodeIds),
+                [["root"], ["root", "child"]]
+            );
+            assert.equal(selectionChanges, 0);
+            assert.equal(expansionChanges, 0);
+
+            const disabledCheckbox = getRow(tree.container, "disabled").querySelector(
+                ".advanced-tree__checkbox"
+            ) as HTMLInputElement;
+            assert.equal(disabledCheckbox.disabled, true);
+            click(disabledCheckbox);
+            assert.equal(checkedChanges.length, 2);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("reflects external checked-node updates and unchecks independently", () => {
+        const engine = createEngine(checkboxRecords);
+        const tree = mountTree(engine, {
+            layout: "grid",
+            showIcons: false,
+            checkedNodeIds: new Set(["root"])
+        });
+
+        try {
+            const rootCheckbox = getRow(tree.container, "root").querySelector(
+                ".advanced-tree__checkbox"
+            ) as HTMLInputElement;
+            const childCheckbox = getRow(tree.container, "child").querySelector(
+                ".advanced-tree__checkbox"
+            ) as HTMLInputElement;
+            assert.equal(rootCheckbox.checked, true);
+            assert.equal(childCheckbox.checked, false);
+
+            act(() => {
+                tree.root.render(
+                    createElement(TreeViewComponent, {
+                        engine,
+                        layout: "grid",
+                        showIcons: false,
+                        checkedNodeIds: new Set(["child"])
+                    })
+                );
+            });
+            assert.equal(rootCheckbox.checked, false);
+            assert.equal(childCheckbox.checked, true);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("uses 280px initially and clamps drag widths to configured bounds", () => {
+        const engine = createEngine(checkboxRecords);
+        const storageKey = "advanced-tree:test-resize:hierarchy-width";
+        dom.window.localStorage.removeItem(storageKey);
+        const tree = mountTree(engine, {
+            layout: "grid",
+            hierarchyColumnStorageKey: storageKey,
+            hierarchyColumnDefaultWidth: 280,
+            hierarchyColumnMinWidth: 180,
+            hierarchyColumnMaxWidth: 600
+        });
+
+        try {
+            const content = tree.container.querySelector(".advanced-tree__content");
+            assert.ok(content instanceof dom.window.HTMLElement);
+            assert.equal(content.style.getPropertyValue("--advanced-tree-grid-columns").split(" ")[0], "280px");
+
+            const handle = tree.container.querySelector(".advanced-tree__hierarchy-resize") as HTMLButtonElement;
+            act(() => {
+                handle.dispatchEvent(
+                    new dom.window.MouseEvent("mousedown", { bubbles: true, clientX: 280, cancelable: true })
+                );
+                dom.window.dispatchEvent(
+                    new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 100, cancelable: true })
+                );
+                dom.window.dispatchEvent(
+                    new dom.window.MouseEvent("pointerup", { bubbles: true, clientX: 100, cancelable: true })
+                );
+            });
+            assert.equal(content.style.getPropertyValue("--advanced-tree-grid-columns").split(" ")[0], "180px");
+            assert.equal(dom.window.localStorage.getItem(storageKey), "180");
+
+            act(() => {
+                handle.dispatchEvent(
+                    new dom.window.MouseEvent("mousedown", { bubbles: true, clientX: 180, cancelable: true })
+                );
+                dom.window.dispatchEvent(
+                    new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 700, cancelable: true })
+                );
+                dom.window.dispatchEvent(
+                    new dom.window.MouseEvent("pointerup", { bubbles: true, clientX: 700, cancelable: true })
+                );
+            });
+            assert.equal(content.style.getPropertyValue("--advanced-tree-grid-columns").split(" ")[0], "600px");
+            assert.equal(dom.window.localStorage.getItem(storageKey), "600");
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("restores valid widths and safely ignores invalid or separate instance values", () => {
+        const engine = createEngine(checkboxRecords);
+        const firstKey = "advanced-tree:first:hierarchy-width";
+        const secondKey = "advanced-tree:second:hierarchy-width";
+        dom.window.localStorage.setItem(firstKey, "420");
+        dom.window.localStorage.setItem(secondKey, "not-a-width");
+
+        const first = mountTree(engine, {
+            layout: "grid",
+            hierarchyColumnStorageKey: firstKey,
+            persistHierarchyColumnWidth: true
+        });
+        const second = mountTree(engine, {
+            layout: "grid",
+            hierarchyColumnStorageKey: secondKey,
+            persistHierarchyColumnWidth: true
+        });
+
+        try {
+            const firstContent = first.container.querySelector(".advanced-tree__content");
+            const secondContent = second.container.querySelector(".advanced-tree__content");
+            assert.ok(firstContent instanceof dom.window.HTMLElement);
+            assert.ok(secondContent instanceof dom.window.HTMLElement);
+            assert.equal(firstContent.style.getPropertyValue("--advanced-tree-grid-columns").split(" ")[0], "420px");
+            assert.equal(secondContent.style.getPropertyValue("--advanced-tree-grid-columns").split(" ")[0], "280px");
+        } finally {
+            unmountTree(first);
+            unmountTree(second);
         }
     });
 });

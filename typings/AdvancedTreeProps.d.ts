@@ -91,6 +91,7 @@ export interface AdvancedTreeContainerProps {
     showCollapseAll: boolean;
     searchPlaceholder: string;
     toolbarActionsPosition: ToolbarActionsPositionEnum;
+    checkedAttribute?: ListAttributeValue<boolean>;
     onClick?: ListActionValue;
     onDoubleClick?: ListActionValue;
     onSelection?: ListActionValue;
@@ -101,6 +102,11 @@ export interface AdvancedTreeContainerProps {
     allowDeselection: boolean;
     selectedNodes: SelectionSingleValue | SelectionMultiValue;
     selectedNodeId?: EditableValue<string>;
+    enableHierarchyColumnResize: boolean;
+    hierarchyColumnDefaultWidth: number;
+    hierarchyColumnMinWidth: number;
+    hierarchyColumnMaxWidth: number;
+    persistHierarchyColumnWidth: boolean;
 }
 
 export interface AdvancedTreePreviewProps {
@@ -165,6 +171,7 @@ export interface AdvancedTreePreviewProps {
     showCollapseAll: boolean;
     searchPlaceholder: string;
     toolbarActionsPosition: ToolbarActionsPositionEnum;
+    checkedAttribute: string;
     onClick: {} | null;
     onDoubleClick: {} | null;
     onSelection: {} | null;
@@ -175,4 +182,9 @@ export interface AdvancedTreePreviewProps {
     allowDeselection: boolean;
     selectedNodes: "Single" | "Multi";
     selectedNodeId: string;
+    enableHierarchyColumnResize: boolean;
+    hierarchyColumnDefaultWidth: number | null;
+    hierarchyColumnMinWidth: number | null;
+    hierarchyColumnMaxWidth: number | null;
+    persistHierarchyColumnWidth: boolean;
 }

@@ -438,7 +438,7 @@ describe("Advanced Tree Mendix selection and actions", () => {
                         executeCount++;
                     }
                 })
-            }) as unknown as AdvancedTreeContainerProps["onSelection"];
+            } as unknown as AdvancedTreeContainerProps["onSelection"]);
         const props = createProps({ onSelection: makeAction(true) });
         const tree = mount(props);
         try {

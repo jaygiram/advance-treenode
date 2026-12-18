@@ -16,6 +16,8 @@ interface TreeGridRowProps<TMetadata = unknown, TSource = unknown>
     rowStyle?: CSSProperties;
     ariaRowIndex?: number;
     hierarchyWrapping: "wrap" | "noWrap";
+    checked?: boolean;
+    onCheckedChange?: (checked: boolean) => void;
     labels?: ReadonlyArray<{ id: string; caption: string; width: number; flexible: boolean; hasContent?: boolean }>;
     renderLabelContent?: (
         label: { id: string; caption: string; width: number; flexible: boolean; hasContent?: boolean },
@@ -45,6 +47,8 @@ export function TreeGridRow<TMetadata, TSource>({
     isParent,
     rowRef,
     selected = node.selected,
+    checked = false,
+    onCheckedChange,
     tabIndex,
     searchQuery = "",
     rowStyle,
@@ -116,6 +120,18 @@ export function TreeGridRow<TMetadata, TSource>({
             >
                 <div className="advanced-tree__hierarchy-cell" role="gridcell" aria-colindex={1}>
                     <span className="advanced-tree__indentation" style={indentStyle} aria-hidden="true"></span>
+                    <input
+                        type="checkbox"
+                        className="advanced-tree__checkbox"
+                        aria-label={`${checked ? "Uncheck" : "Check"} ${node.label}`}
+                        checked={checked}
+                        disabled={node.disabled}
+                        onClick={event => event.stopPropagation()}
+                        onKeyDown={event => event.stopPropagation()}
+                        onKeyUp={event => event.stopPropagation()}
+                        onDoubleClick={event => event.stopPropagation()}
+                        onChange={event => onCheckedChange?.(event.currentTarget.checked)}
+                    />
                     {icons.placement === "left" && toggle}
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
                         {hierarchyLevelContent ?? node.level + 1}

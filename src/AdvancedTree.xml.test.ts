@@ -15,6 +15,13 @@ interface XmlProperty {
     selectionTypes?: Array<{ selectionType?: Array<{ $: { name: string } }> }>;
     propertyGroup?: XmlProperty[];
     property?: XmlProperty[];
+    attributeTypes?: Array<{
+        attributeType?: Array<{
+            $: {
+                name: string;
+            };
+        }>;
+    }>;
 }
 
 interface ParsedWidgetXml {
@@ -55,6 +62,36 @@ describe("Advanced Tree Mendix widget XML", () => {
         const typings = readFileSync(join(process.cwd(), "typings/AdvancedTreeProps.d.ts"), "utf8");
         assert.match(typings, /^\s*selectedNodes: SelectionSingleValue \| SelectionMultiValue;/m);
         assert.equal(typings.trim(), (await formatTypeScript(generateForWidget(xml, "AdvancedTree"))).trim());
+    });
+
+    it("declares independent checkbox selection and hierarchy resize properties", async () => {
+        const xml = await parseStringPromise(readFileSync(join(process.cwd(), "src/AdvancedTree.xml"), "utf8"));
+        const widgetProperties = xml.widget.properties[0].propertyGroup as XmlProperty[];
+        const properties = getProperties(widgetProperties);
+        const checkedAttribute = properties.find(property => property.$.key === "checkedAttribute");
+
+        assert.ok(checkedAttribute);
+        assert.equal(checkedAttribute.$.type, "attribute");
+        assert.equal(checkedAttribute.$.dataSource, "dataSource");
+        assert.equal(checkedAttribute.$.required, "false");
+
+        assert.deepEqual(
+            checkedAttribute.attributeTypes?.[0].attributeType?.map(attributeType => attributeType.$.name),
+            ["Boolean"]
+        );
+
+        const resizeDefaults: Record<string, string> = {
+            enableHierarchyColumnResize: "true",
+            hierarchyColumnDefaultWidth: "280",
+            hierarchyColumnMinWidth: "180",
+            hierarchyColumnMaxWidth: "600",
+            persistHierarchyColumnWidth: "true"
+        };
+        Object.entries(resizeDefaults).forEach(([key, defaultValue]) => {
+            const property = properties.find(item => item.$.key === key);
+            assert.ok(property);
+            assert.equal(property.$.defaultValue, defaultValue);
+        });
     });
 
     it("contains unique top-level property keys and complete editor labels", async () => {
@@ -134,8 +171,10 @@ describe("Advanced Tree Mendix widget XML", () => {
             "Icons",
             "Icon Appearance",
             "Toolbar",
+            "Checkboxes",
             "Events & Actions",
-            "Selection"
+            "Selection",
+            "Hierarchy Column"
         ]);
         assert.ok(labelsIndex > hierarchyIndex);
         const labels = widgetProperties[labelsIndex];

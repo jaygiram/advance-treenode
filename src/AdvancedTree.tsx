@@ -1,5 +1,5 @@
 import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
-import type { ListActionValue, ObjectItem } from "mendix";
+import type { ListActionValue, ListAttributeValue, ObjectItem } from "mendix";
 import { TreeView } from "./components/TreeView/TreeView";
 import type { TreeGridLabel } from "./components/TreeView/TreeView.types";
 import { TreeEngine } from "./core/engine/TreeEngine";
@@ -12,9 +12,14 @@ import {
     type FlatDatasourceResult,
     type FlatIdentityMapping
 } from "./adapters/mendix/flat";
+
 import { AdvancedTreeContainerProps, LabelsType } from "../typings/AdvancedTreeProps";
 
 import "./ui/AdvancedTree.css";
+
+type AdvancedTreePropsWithCheckbox = AdvancedTreeContainerProps & {
+    checkedAttribute?: ListAttributeValue<boolean>;
+};
 
 const DEFAULT_HIERARCHY_CAPTION = "Tree / Level";
 const AUTO_FILL_MIN_WIDTH = 120;
@@ -28,7 +33,7 @@ interface AcceptedDatasourceSnapshot {
     engine: TreeEngine<never, ObjectItem>;
 }
 
-export function AdvancedTree(props: AdvancedTreeContainerProps): ReactElement {
+export function AdvancedTree(props: AdvancedTreePropsWithCheckbox): ReactElement {
     const configurationKey = JSON.stringify([
         props.hierarchyMode,
         props.hierarchyMode === "association" ? props.parentAssociation?.id ?? null : null,
@@ -47,7 +52,7 @@ export function AdvancedTree(props: AdvancedTreeContainerProps): ReactElement {
     return <FlatDatasourceTree key={configurationKey} props={props} />;
 }
 
-function FlatDatasourceTree({ props }: { props: AdvancedTreeContainerProps }): ReactElement {
+function FlatDatasourceTree({ props }: { props: AdvancedTreePropsWithCheckbox }): ReactElement {
     // The parent association resolves to Mendix object GUIDs, so nodes are always identified by GUID in that mode.
     if (props.hierarchyMode === "association") {
         return <ConfiguredFlatDatasourceTree props={props} identityMapping={{ strategy: "objectGuid" }} />;
@@ -85,7 +90,7 @@ function ConfiguredFlatDatasourceTree({
     props,
     identityMapping
 }: {
-    props: AdvancedTreeContainerProps;
+    props: AdvancedTreePropsWithCheckbox;
     identityMapping: FlatIdentityMapping;
 }): ReactElement {
     const { dataSource, parentIdAttribute, labelAttribute } = props;
@@ -158,6 +163,33 @@ function ConfiguredFlatDatasourceTree({
         });
         return new Set(props.selectionMode === "multiple" ? ids : ids.slice(0, 1));
     }, [nodeIdsBySourceId, props.selectedNodes, props.selectionMode]);
+
+    const controlledCheckedNodeIds = useMemo(() => {
+        if (props.checkedAttribute === undefined || acceptedSnapshot === null) {
+            return undefined;
+        }
+
+        const checkedIds = new Set<string>();
+        const pending = acceptedSnapshot.engine.getRootNodes().slice();
+
+        while (pending.length > 0) {
+            const node = pending.pop();
+            if (node === undefined) {
+                continue;
+            }
+
+            if (node.source !== undefined) {
+                const value = props.checkedAttribute.get(node.source);
+                if (value.status === "available" && value.value === true) {
+                    checkedIds.add(node.id);
+                }
+            }
+
+            pending.push(...node.children);
+        }
+
+        return checkedIds;
+    }, [acceptedSnapshot, props.checkedAttribute]);
 
     // A selection action can be requested while the previous one is still running. Dropping it would leave the
     // data (e.g. a helper object created by the action) out of step with the selected row, so keep the latest.
@@ -294,6 +326,43 @@ function ConfiguredFlatDatasourceTree({
                     onNodeExpand={node => runListAction(props.onExpand, node.source)}
                     onNodeCollapse={node => runListAction(props.onCollapse, node.source)}
                     selectedNodeIds={controlledSelectedNodeIds}
+                    checkedNodeIds={controlledCheckedNodeIds}
+                    onCheckedChange={change => {
+                        if (props.checkedAttribute === undefined) {
+                            return;
+                        }
+
+                        const nextCheckedIds = new Set(change.nodeIds);
+                        const pending = acceptedSnapshot.engine.getRootNodes().slice();
+
+                        while (pending.length > 0) {
+                            const node = pending.pop();
+                            if (node === undefined) {
+                                continue;
+                            }
+
+                            if (node.source !== undefined) {
+                                const attribute = props.checkedAttribute.get(node.source);
+                                const shouldBeChecked = nextCheckedIds.has(node.id);
+
+                                if (
+                                    attribute.status === "available" &&
+                                    !attribute.readOnly &&
+                                    attribute.value !== shouldBeChecked
+                                ) {
+                                    attribute.setValue(shouldBeChecked);
+                                }
+                            }
+
+                            pending.push(...node.children);
+                        }
+                    }}
+                    enableHierarchyColumnResize={props.enableHierarchyColumnResize}
+                    hierarchyColumnDefaultWidth={props.hierarchyColumnDefaultWidth}
+                    hierarchyColumnMinWidth={props.hierarchyColumnMinWidth}
+                    hierarchyColumnMaxWidth={props.hierarchyColumnMaxWidth}
+                    persistHierarchyColumnWidth={props.persistHierarchyColumnWidth}
+                    hierarchyColumnStorageKey={`advanced-tree:${props.name || "unnamed"}:hierarchy-width`}
                     onSelectionChange={change => {
                         const engine = acceptedSnapshot.engine;
                         const selectedObjects = change.nodeIds.flatMap(nodeId => {

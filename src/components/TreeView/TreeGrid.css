@@ -144,8 +144,40 @@
     position: sticky;
     z-index: 7;
     left: 0;
+    justify-content: space-between;
     background: var(--advanced-tree-header-background);
     box-shadow: 1px 0 var(--advanced-tree-border-color);
+}
+
+.advanced-tree__hierarchy-resize {
+    position: absolute;
+    inset-block: 0;
+    right: -4px;
+    width: 9px;
+    min-width: 9px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.advanced-tree__hierarchy-resize:focus-visible {
+    outline: 2px solid var(--advanced-tree-focus-color);
+    outline-offset: -2px;
+}
+
+.advanced-tree__checkbox {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.advanced-tree__checkbox:disabled {
+    cursor: not-allowed;
 }
 
 .advanced-tree__custom-header {

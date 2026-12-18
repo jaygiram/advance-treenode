@@ -62,6 +62,14 @@ export function TreeView<TMetadata, TSource>({
     allowDeselection = false,
     selectedNodeIds: controlledSelectedNodeIds,
     onSelectionChange,
+    checkedNodeIds: controlledCheckedNodeIds,
+    onCheckedChange,
+    enableHierarchyColumnResize = true,
+    hierarchyColumnDefaultWidth = 280,
+    hierarchyColumnMinWidth = 180,
+    hierarchyColumnMaxWidth = 600,
+    persistHierarchyColumnWidth = true,
+    hierarchyColumnStorageKey,
     renderNodeHeader,
     renderLabelContent,
     renderExpandedContent,
@@ -80,6 +88,43 @@ export function TreeView<TMetadata, TSource>({
     const effectiveSelectedNodeIds = controlledSelectedNodeIds ?? state.selectedNodeIds;
     const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
     const [collapsingNodeIds, setCollapsingNodeIds] = useState<ReadonlySet<string>>(() => new Set());
+    const [uncontrolledCheckedNodeIds, setUncontrolledCheckedNodeIds] = useState<ReadonlySet<string>>(() => new Set());
+    const requestedCheckedNodeIds = useRef<{ base: ReadonlySet<string>; ids: ReadonlySet<string> } | null>(null);
+    const effectiveCheckedNodeIds = controlledCheckedNodeIds ?? uncontrolledCheckedNodeIds;
+    const normalizedResizeBounds = useMemo(() => {
+        const fallbackDefault = 280;
+        const fallbackMin = 180;
+        const fallbackMax = 600;
+        const min = Number.isFinite(hierarchyColumnMinWidth)
+            ? Math.max(1, Math.floor(hierarchyColumnMinWidth))
+            : fallbackMin;
+        const maxCandidate = Number.isFinite(hierarchyColumnMaxWidth)
+            ? Math.max(min, Math.floor(hierarchyColumnMaxWidth))
+            : Math.max(min, fallbackMax);
+        const max = Math.max(min, maxCandidate);
+        const defaultWidth = Number.isFinite(hierarchyColumnDefaultWidth)
+            ? Math.floor(hierarchyColumnDefaultWidth)
+            : fallbackDefault;
+        return {
+            min,
+            max,
+            defaultWidth: Math.min(max, Math.max(min, defaultWidth))
+        };
+    }, [hierarchyColumnDefaultWidth, hierarchyColumnMaxWidth, hierarchyColumnMinWidth]);
+    const [hierarchyColumnWidth, setHierarchyColumnWidth] = useState(() =>
+        readPersistedHierarchyWidth(
+            persistHierarchyColumnWidth ? hierarchyColumnStorageKey : undefined,
+            normalizedResizeBounds.defaultWidth,
+            normalizedResizeBounds.min,
+            normalizedResizeBounds.max
+        )
+    );
+    const hierarchyWidthRef = useRef(hierarchyColumnWidth);
+    const activeResizeCleanup = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        hierarchyWidthRef.current = hierarchyColumnWidth;
+    }, [hierarchyColumnWidth]);
     const rowRefs = useRef(new Map<string, HTMLDivElement>());
     const pendingFocusedNodeId = useRef<string | null>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
@@ -252,12 +297,133 @@ export function TreeView<TMetadata, TSource>({
             pendingFocusedNodeId.current = null;
         }
     }, [renderedNodes]);
+
+    const persistHierarchyWidth = useCallback(
+        (width: number): void => {
+            if (!persistHierarchyColumnWidth) {
+                return;
+            }
+            writePersistedHierarchyWidth(hierarchyColumnStorageKey, width);
+        },
+        [hierarchyColumnStorageKey, persistHierarchyColumnWidth]
+    );
+
+    const startHierarchyResize = useCallback(
+        (event: ReactMouseEvent<HTMLButtonElement>): void => {
+            if (!enableHierarchyColumnResize) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            const startX = event.clientX;
+            const startWidth = hierarchyWidthRef.current;
+            const ownerDocument = event.currentTarget.ownerDocument;
+            const previousUserSelect = ownerDocument.body.style.userSelect;
+            const previousCursor = ownerDocument.body.style.cursor;
+            ownerDocument.body.style.userSelect = "none";
+            ownerDocument.body.style.cursor = "col-resize";
+
+            const handleMove = (moveEvent: PointerEvent): void => {
+                const width = Math.min(
+                    normalizedResizeBounds.max,
+                    Math.max(normalizedResizeBounds.min, startWidth + moveEvent.clientX - startX)
+                );
+                hierarchyWidthRef.current = width;
+                setHierarchyColumnWidth(width);
+            };
+            const handleEnd = (): void => {
+                ownerDocument.body.style.userSelect = previousUserSelect;
+                ownerDocument.body.style.cursor = previousCursor;
+                ownerDocument.defaultView?.removeEventListener("pointermove", handleMove);
+                ownerDocument.defaultView?.removeEventListener("pointerup", handleEnd);
+                ownerDocument.defaultView?.removeEventListener("pointercancel", handleEnd);
+                persistHierarchyWidth(hierarchyWidthRef.current);
+                activeResizeCleanup.current = null;
+            };
+
+            activeResizeCleanup.current = () => {
+                ownerDocument.body.style.userSelect = previousUserSelect;
+                ownerDocument.body.style.cursor = previousCursor;
+                ownerDocument.defaultView?.removeEventListener("pointermove", handleMove);
+                ownerDocument.defaultView?.removeEventListener("pointerup", handleEnd);
+                ownerDocument.defaultView?.removeEventListener("pointercancel", handleEnd);
+            };
+            ownerDocument.defaultView?.addEventListener("pointermove", handleMove);
+            ownerDocument.defaultView?.addEventListener("pointerup", handleEnd);
+            ownerDocument.defaultView?.addEventListener("pointercancel", handleEnd);
+        },
+        [enableHierarchyColumnResize, normalizedResizeBounds, persistHierarchyWidth]
+    );
+
+    useEffect(
+        () => () => {
+            activeResizeCleanup.current?.();
+            activeResizeCleanup.current = null;
+        },
+        []
+    );
+
+    const handleHierarchyResizeKeyDown = useCallback(
+        (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
+            if (!enableHierarchyColumnResize) {
+                return;
+            }
+            const step = event.shiftKey ? 20 : 10;
+            let nextWidth = hierarchyWidthRef.current;
+            if (event.key === "ArrowLeft") {
+                nextWidth -= step;
+            } else if (event.key === "ArrowRight") {
+                nextWidth += step;
+            } else if (event.key === "Home") {
+                nextWidth = normalizedResizeBounds.min;
+            } else if (event.key === "End") {
+                nextWidth = normalizedResizeBounds.max;
+            } else {
+                return;
+            }
+            event.preventDefault();
+            nextWidth = Math.min(normalizedResizeBounds.max, Math.max(normalizedResizeBounds.min, nextWidth));
+            hierarchyWidthRef.current = nextWidth;
+            setHierarchyColumnWidth(nextWidth);
+            persistHierarchyWidth(nextWidth);
+        },
+        [enableHierarchyColumnResize, normalizedResizeBounds, persistHierarchyWidth]
+    );
+
+    const changeCheckedNode = useCallback(
+        (nodeId: string, checked: boolean): void => {
+            const node = engine.getNode(nodeId);
+            if (node === undefined || node.disabled) {
+                return;
+            }
+            const pendingChecked = requestedCheckedNodeIds.current;
+            const base =
+                pendingChecked !== null &&
+                controlledCheckedNodeIds !== undefined &&
+                pendingChecked.base === controlledCheckedNodeIds
+                    ? pendingChecked.ids
+                    : controlledCheckedNodeIds ?? uncontrolledCheckedNodeIds;
+            const nextIds = new Set(base);
+            if (checked) {
+                nextIds.add(nodeId);
+            } else {
+                nextIds.delete(nodeId);
+            }
+            if (controlledCheckedNodeIds !== undefined) {
+                requestedCheckedNodeIds.current = { base: controlledCheckedNodeIds, ids: nextIds };
+            } else {
+                setUncontrolledCheckedNodeIds(nextIds);
+            }
+            onCheckedChange?.({ nodeIds: Array.from(nextIds), node, checked });
+        },
+        [controlledCheckedNodeIds, engine, onCheckedChange, uncontrolledCheckedNodeIds]
+    );
     // Labels are independent tracks. With no labels, the hierarchy track fills the viewport. With labels,
     // it keeps a stable width while manual tracks remain fixed and Auto Fill tracks share the remainder.
     const customHeaderTrackCount = renderNodeHeader !== undefined && labels.length === 0 ? 1 : 0;
     const customHeaderSpan = renderNodeHeader === undefined ? 0 : Math.max(1, labels.length);
     const gridTemplateColumns = [
-        labels.length === 0 && customHeaderTrackCount === 0 ? "minmax(260px, 1fr)" : "minmax(260px, 320px)",
+        `${hierarchyColumnWidth}px`,
         ...labels.map(label =>
             label.flexible
                 ? `minmax(${Math.max(120, label.width)}px, 1fr)`
@@ -350,7 +516,23 @@ export function TreeView<TMetadata, TSource>({
                                 role="columnheader"
                                 aria-colindex={1}
                             >
-                                {hierarchyColumnTitle?.trim() || "Level"}
+                                <span>{hierarchyColumnTitle?.trim() || "Level"}</span>
+                                {enableHierarchyColumnResize && (
+                                    <button
+                                        type="button"
+                                        className="advanced-tree__hierarchy-resize"
+                                        role="separator"
+                                        aria-label="Resize hierarchy column"
+                                        aria-orientation="vertical"
+                                        aria-valuemin={normalizedResizeBounds.min}
+                                        aria-valuemax={normalizedResizeBounds.max}
+                                        aria-valuenow={hierarchyColumnWidth}
+                                        tabIndex={0}
+                                        onMouseDown={startHierarchyResize}
+                                        onKeyDown={handleHierarchyResizeKeyDown}
+                                        onDoubleClick={event => event.stopPropagation()}
+                                    />
+                                )}
                             </div>
                             {labels.map((label, index) => (
                                 <div
@@ -803,6 +985,8 @@ export function TreeView<TMetadata, TSource>({
                             }
                         }}
                         selected={effectiveSelectedNodeIds.has(node.id)}
+                        checked={effectiveCheckedNodeIds.has(node.id)}
+                        onCheckedChange={checked => changeCheckedNode(node.id, checked)}
                         tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
                     />
                 );
@@ -937,6 +1121,41 @@ function isNodeHeaderTarget(event: ReactMouseEvent<HTMLDivElement>, layout: "tre
         target !== undefined &&
         target.closest(".advanced-tree__hierarchy-cell, [data-advanced-tree-node-header]") !== null
     );
+}
+
+function readPersistedHierarchyWidth(
+    storageKey: string | undefined,
+    defaultWidth: number,
+    minWidth: number,
+    maxWidth: number
+): number {
+    if (storageKey === undefined || typeof window === "undefined") {
+        return defaultWidth;
+    }
+    try {
+        const rawWidth = window.localStorage?.getItem(storageKey);
+        if (rawWidth === null) {
+            return defaultWidth;
+        }
+        const width = Number(rawWidth);
+        if (!Number.isFinite(width)) {
+            return defaultWidth;
+        }
+        return Math.min(maxWidth, Math.max(minWidth, Math.floor(width)));
+    } catch {
+        return defaultWidth;
+    }
+}
+
+function writePersistedHierarchyWidth(storageKey: string | undefined, width: number): void {
+    if (storageKey === undefined || typeof window === "undefined") {
+        return;
+    }
+    try {
+        window.localStorage?.setItem(storageKey, String(Math.floor(width)));
+    } catch {
+        // Storage can be unavailable in privacy modes or unsupported browser environments.
+    }
 }
 
 function normalizeIconPixels(value: number, fallback: number, min: number, max: number): number {
