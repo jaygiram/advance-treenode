@@ -1,7 +1,7 @@
 import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import type { ListActionValue, ListAttributeValue, ObjectItem } from "mendix";
 import { TreeView } from "./components/TreeView/TreeView";
-import type { TreeGridLabel } from "./components/TreeView/TreeView.types";
+import type { TreeCheckboxState, TreeGridLabel } from "./components/TreeView/TreeView.types";
 import { TreeEngine } from "./core/engine/TreeEngine";
 import {
     adaptFlatDatasource,
@@ -315,6 +315,9 @@ function ConfiguredFlatDatasourceTree({
                     iconColor={props.iconColor}
                     iconSpacing={props.iconSpacing}
                     showToolbar={props.showToolbar}
+                    toolbarTitle={props.toolbarTitle?.status === "available" ? props.toolbarTitle.value : undefined}
+                    heightMode={props.heightMode}
+                    height={`${props.heightValue}${props.heightUnit === "viewport" ? "vh" : "px"}`}
                     showSearch={props.showSearch}
                     showExpandAll={props.showExpandAll}
                     showCollapseAll={props.showCollapseAll}
@@ -326,10 +329,13 @@ function ConfiguredFlatDatasourceTree({
                     onNodeDoubleClick={node => runListAction(props.onDoubleClick, node.source)}
                     onNodeExpand={node => runListAction(props.onExpand, node.source)}
                     onNodeCollapse={node => runListAction(props.onCollapse, node.source)}
-                  selectedNodeIds={controlledSelectedNodeIds}
-showCheckboxes={props.showCheckboxes ?? true}
-checkedNodeIds={controlledCheckedNodeIds}
-onCheckedChange={change => {
+                    selectedNodeIds={controlledSelectedNodeIds}
+                    showCheckboxes={props.showCheckboxes ?? true}
+                    getCheckboxState={node => resolveCheckboxState(props, node.source)}
+                    onCheckboxFocus={node => runListAction(props.onCheckboxEnter, node.source)}
+                    onCheckboxBlur={node => runListAction(props.onCheckboxLeave, node.source)}
+                    checkedNodeIds={controlledCheckedNodeIds}
+                    onCheckedChange={change => {
                         if (props.checkedAttribute === undefined) {
                             return;
                         }
@@ -358,6 +364,8 @@ onCheckedChange={change => {
 
                             pending.push(...node.children);
                         }
+
+                        runListAction(props.onCheckboxChange, change.node.source);
                     }}
                     enableHierarchyColumnResize={props.enableHierarchyColumnResize}
                     hierarchyColumnDefaultWidth={props.hierarchyColumnDefaultWidth}
@@ -473,6 +481,33 @@ function getNodeIdsBySourceId(engine: TreeEngine<never, ObjectItem>): Map<string
         }
     }
     return result;
+}
+
+/**
+ * Resolves, for one node, whether its checkbox is shown, whether it can be edited and how a read-only
+ * checkbox is drawn. Mirrors the Visible / Editable / Read-only style options of the Mendix check box.
+ */
+function resolveCheckboxState(props: AdvancedTreePropsWithCheckbox, source: ObjectItem | undefined): TreeCheckboxState {
+    let visible = true;
+    if (props.checkboxVisible !== undefined && source !== undefined) {
+        const value = props.checkboxVisible.get(source);
+        visible = value.status === "available" && value.value === true;
+    }
+
+    let editable = props.checkboxEditable !== "never";
+    if (props.checkboxEditable === "conditionally") {
+        const value = source === undefined ? undefined : props.checkboxEditableExpression?.get(source);
+        editable = value?.status === "available" && value.value === true;
+    }
+    if (editable && props.checkedAttribute !== undefined && source !== undefined) {
+        // Default editability also follows the attribute's own access rules.
+        const attribute = props.checkedAttribute.get(source);
+        if (attribute.status === "available" && attribute.readOnly) {
+            editable = false;
+        }
+    }
+
+    return { visible, editable, readOnlyStyle: props.checkboxReadOnlyStyle === "text" ? "text" : "control" };
 }
 
 function runListAction(action: ListActionValue | undefined, item: ObjectItem | undefined): void {

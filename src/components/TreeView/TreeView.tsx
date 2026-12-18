@@ -16,12 +16,38 @@ import { useTreeEngine } from "../../hooks/useTreeEngine";
 import { TreeNode } from "../../core/types/TreeNode";
 import { TreeGridRow } from "./TreeGridRow";
 import { TreeNodeRow } from "./TreeNodeRow";
-import { TreeViewProps } from "./TreeView.types";
+import { TreeHeightMode, TreeViewProps } from "./TreeView.types";
 
 import "./TreeView.css";
 import "./TreeGrid.css";
 
 type TreeGridStyle = CSSProperties & { "--advanced-tree-grid-columns": string };
+function resolveHeightVariables(mode: TreeHeightMode, height: string | undefined): Record<string, string> {
+    switch (mode) {
+        case "auto":
+            return { "--advanced-tree-grid-max-height": "none", "--advanced-tree-max-height": "none" };
+        case "fixed":
+            return height === undefined
+                ? {}
+                : {
+                      "--advanced-tree-grid-height": height,
+                      "--advanced-tree-height": height,
+                      "--advanced-tree-grid-max-height": "none",
+                      "--advanced-tree-max-height": "none"
+                  };
+        case "fill":
+            return {
+                "--advanced-tree-height": "100%",
+                "--advanced-tree-grid-max-height": "none",
+                "--advanced-tree-max-height": "none"
+            };
+        default:
+            return height === undefined
+                ? {}
+                : { "--advanced-tree-grid-max-height": height, "--advanced-tree-max-height": height };
+    }
+}
+
 type TreeViewStyle = CSSProperties & {
     "--advanced-tree-node-icon-size": string;
     "--advanced-tree-icon-spacing": string;
@@ -58,13 +84,19 @@ export function TreeView<TMetadata, TSource>({
     showCollapseAll = true,
     searchPlaceholder = "Search nodes...",
     toolbarActionsPosition = "right",
+    toolbarTitle,
+    heightMode = "maxHeight",
+    height,
     selectionMode = "single",
     allowDeselection = false,
-  selectedNodeIds: controlledSelectedNodeIds,
-onSelectionChange,
-showCheckboxes = true,
-checkedNodeIds: controlledCheckedNodeIds,
-onCheckedChange,
+    selectedNodeIds: controlledSelectedNodeIds,
+    onSelectionChange,
+    showCheckboxes = true,
+    getCheckboxState,
+    onCheckboxFocus,
+    onCheckboxBlur,
+    checkedNodeIds: controlledCheckedNodeIds,
+    onCheckedChange,
     enableHierarchyColumnResize = true,
     hierarchyColumnDefaultWidth = 280,
     hierarchyColumnMinWidth = 180,
@@ -222,11 +254,16 @@ onCheckedChange,
         ...style,
         "--advanced-tree-node-icon-size": `${normalizedIconSize}px`,
         "--advanced-tree-icon-spacing": `${normalizedIconSpacing}px`,
-        ...(iconColor === undefined || iconColor.trim() === "" ? {} : { "--advanced-tree-icon-color": iconColor })
+        ...(iconColor === undefined || iconColor.trim() === "" ? {} : { "--advanced-tree-icon-color": iconColor }),
+        ...resolveHeightVariables(heightMode, height)
     };
+    const toolbarTitleText = toolbarTitle?.trim() ?? "";
+    const hasToolbar = showToolbar && (toolbarTitleText !== "" || showSearch || showExpandAll || showCollapseAll);
     // Custom node headers and expanded widgets may have variable heights, so keep those layouts fully rendered.
     const virtualizeRows =
         layout === "grid" &&
+        // Fit content shows every row, so there is nothing to window.
+        heightMode !== "auto" &&
         visibleNodes.length > GRID_VIRTUALIZATION_THRESHOLD &&
         !animate &&
         normalizedIconSize <= 36 &&
@@ -394,7 +431,7 @@ onCheckedChange,
     const changeCheckedNode = useCallback(
         (nodeId: string, checked: boolean): void => {
             const node = engine.getNode(nodeId);
-            if (node === undefined || node.disabled) {
+            if (node === undefined || node.disabled || getCheckboxState?.(node).editable === false) {
                 return;
             }
             const pendingChecked = requestedCheckedNodeIds.current;
@@ -417,7 +454,7 @@ onCheckedChange,
             }
             onCheckedChange?.({ nodeIds: Array.from(nextIds), node, checked });
         },
-        [controlledCheckedNodeIds, engine, onCheckedChange, uncontrolledCheckedNodeIds]
+        [controlledCheckedNodeIds, engine, getCheckboxState, onCheckedChange, uncontrolledCheckedNodeIds]
     );
     // Labels are independent tracks. With no labels, the hierarchy track fills the viewport. With labels,
     // it keeps a stable width while manual tracks remain fixed and Auto Fill tracks share the remainder.
@@ -435,13 +472,23 @@ onCheckedChange,
     const gridStyle: TreeGridStyle = { "--advanced-tree-grid-columns": gridTemplateColumns };
     const renderGrid = (body: ReactNode): ReactElement => (
         <div
-            className={["advanced-tree__grid", animate && "advanced-tree__grid--animated", className]
+            className={[
+                "advanced-tree__grid",
+                animate && "advanced-tree__grid--animated",
+                heightMode === "fill" && "advanced-tree__grid--fill",
+                className
+            ]
                 .filter(Boolean)
                 .join(" ")}
             style={treeViewStyle}
         >
-            {showToolbar && (showSearch || showExpandAll || showCollapseAll) && (
+            {hasToolbar && (
                 <div className="advanced-tree__toolbar" role="toolbar" aria-label="Tree controls">
+                    {toolbarTitleText !== "" && (
+                        <div className="advanced-tree__toolbar-title" title={toolbarTitleText}>
+                            {toolbarTitleText}
+                        </div>
+                    )}
                     {toolbarActionsPosition === "left" && (
                         <div className="advanced-tree__toolbar-actions">
                             {showExpandAll && (
@@ -986,9 +1033,12 @@ onCheckedChange,
                             }
                         }}
                         selected={effectiveSelectedNodeIds.has(node.id)}
-showCheckbox={showCheckboxes}
-checked={effectiveCheckedNodeIds.has(node.id)}
-onCheckedChange={checked => changeCheckedNode(node.id, checked)}
+                        showCheckbox={showCheckboxes}
+                        checkboxState={getCheckboxState?.(node)}
+                        onCheckboxFocus={() => onCheckboxFocus?.(node)}
+                        onCheckboxBlur={() => onCheckboxBlur?.(node)}
+                        checked={effectiveCheckedNodeIds.has(node.id)}
+                        onCheckedChange={checked => changeCheckedNode(node.id, checked)}
                         tabIndex={effectiveFocusedNodeId === node.id ? 0 : -1}
                     />
                 );
@@ -998,8 +1048,13 @@ onCheckedChange={checked => changeCheckedNode(node.id, checked)}
 
     return (
         <div className={containerClassName} style={treeViewStyle}>
-            {showToolbar && (showSearch || showExpandAll || showCollapseAll) && (
+            {hasToolbar && (
                 <div className="advanced-tree-view__toolbar" role="toolbar" aria-label="Tree controls">
+                    {toolbarTitleText !== "" && (
+                        <div className="advanced-tree__toolbar-title" title={toolbarTitleText}>
+                            {toolbarTitleText}
+                        </div>
+                    )}
                     {toolbarActionsPosition === "left" && (
                         <div className="advanced-tree__toolbar-actions">
                             {showExpandAll && (

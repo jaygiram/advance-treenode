@@ -1,6 +1,6 @@
 import { CSSProperties, ReactElement, ReactNode } from "react";
 import { TreeIcon } from "./TreeIcon";
-import { TreeNodeRowProps } from "./TreeView.types";
+import { TreeCheckboxState, TreeNodeRowProps } from "./TreeView.types";
 
 type TreeGridIndentStyle = CSSProperties & {
     "--advanced-tree-indent-size": string;
@@ -26,6 +26,7 @@ interface TreeGridRowProps<TMetadata = unknown, TSource = unknown>
     hierarchyLevelContent?: ReactNode;
 }
 
+const DEFAULT_CHECKBOX_STATE: TreeCheckboxState = { visible: true, editable: true, readOnlyStyle: "control" };
 const MAX_HIERARCHY_INDENT_WIDTH = 180;
 const DEFAULT_HIERARCHY_INDENT_SIZE = 14;
 
@@ -49,6 +50,9 @@ export function TreeGridRow<TMetadata, TSource>({
     selected = node.selected,
     checked = false,
     showCheckbox = true,
+    checkboxState = DEFAULT_CHECKBOX_STATE,
+    onCheckboxFocus,
+    onCheckboxBlur,
     onCheckedChange,
     tabIndex,
     searchQuery = "",
@@ -97,6 +101,37 @@ export function TreeGridRow<TMetadata, TSource>({
             <span className="advanced-tree__toggle-placeholder" aria-hidden="true" />
         );
 
+    const checkboxEditable = checkboxState.editable && !node.disabled;
+    const renderCheckbox = (): ReactElement => {
+        if (!checkboxState.visible) {
+            // Keep the space so that nodes with and without a checkbox stay aligned.
+            return <span className="advanced-tree__checkbox-placeholder" aria-hidden="true" />;
+        }
+        if (!checkboxEditable && checkboxState.readOnlyStyle === "text") {
+            return (
+                <span className="advanced-tree__checkbox-text" aria-label={`${node.label}: ${checked ? "Yes" : "No"}`}>
+                    {checked ? "Yes" : "No"}
+                </span>
+            );
+        }
+        return (
+            <input
+                type="checkbox"
+                className="advanced-tree__checkbox"
+                aria-label={`${checked ? "Uncheck" : "Check"} ${node.label}`}
+                checked={checked}
+                disabled={!checkboxEditable}
+                onChange={event => onCheckedChange?.(event.currentTarget.checked)}
+                onFocus={() => onCheckboxFocus?.()}
+                onBlur={() => onCheckboxBlur?.()}
+                onClick={event => event.stopPropagation()}
+                onKeyDown={event => event.stopPropagation()}
+                onKeyUp={event => event.stopPropagation()}
+                onDoubleClick={event => event.stopPropagation()}
+            />
+        );
+    };
+
     return (
         <>
             <div
@@ -120,20 +155,7 @@ export function TreeGridRow<TMetadata, TSource>({
             >
                 <div className="advanced-tree__hierarchy-cell" role="gridcell" aria-colindex={1}>
                     <span className="advanced-tree__indentation" style={indentStyle} aria-hidden="true"></span>
-                    {showCheckbox && (<input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={event => onCheckedChange?.(event.currentTarget.checked)}
-                        className="advanced-tree__checkbox"
-                        aria-label={`${checked ? "Uncheck" : "Check"} ${node.label}`}
-
-                        disabled={node.disabled}
-                        onClick={event => event.stopPropagation()}
-                        onKeyDown={event => event.stopPropagation()}
-                        onKeyUp={event => event.stopPropagation()}
-                        onDoubleClick={event => event.stopPropagation()}
-
-                    />)}
+                    {showCheckbox && renderCheckbox()}
                     {icons.placement === "left" && toggle}
                     <span className="advanced-tree__level" title={`Level ${node.level + 1}`}>
                         {hierarchyLevelContent ?? node.level + 1}

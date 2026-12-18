@@ -13,6 +13,7 @@
 .advanced-tree__viewport {
     box-sizing: border-box;
     width: 100%;
+    height: var(--advanced-tree-grid-height, auto);
     max-height: var(--advanced-tree-grid-max-height, 34rem);
     min-width: 0;
     overflow: auto;
@@ -21,6 +22,18 @@
     border-radius: 0.375rem;
     background: var(--advanced-tree-row-background);
     color-scheme: light dark;
+}
+
+/* Fill parent: the widget takes the height of its container and the viewport scrolls inside it. */
+.advanced-tree__grid--fill {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.advanced-tree__grid--fill .advanced-tree__viewport {
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 .advanced-tree__content {
@@ -178,6 +191,30 @@
 
 .advanced-tree__checkbox:disabled {
     cursor: not-allowed;
+}
+
+.advanced-tree__toolbar-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    align-self: center;
+    margin-inline: 0.25rem 0.5rem;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.advanced-tree__checkbox-placeholder {
+    flex: 0 0 auto;
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+}
+
+.advanced-tree__checkbox-text {
+    flex: 0 0 auto;
+    font-size: 0.85em;
+    opacity: 0.8;
 }
 
 .advanced-tree__custom-header {

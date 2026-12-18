@@ -103,6 +103,17 @@ const ICON_PROPERTIES = [
     "iconSpacing"
 ];
 
+const CHECKBOX_PROPERTIES = [
+    "checkedAttribute",
+    "onCheckboxChange",
+    "onCheckboxEnter",
+    "onCheckboxLeave",
+    "checkboxEditable",
+    "checkboxEditableExpression",
+    "checkboxReadOnlyStyle",
+    "checkboxVisible"
+];
+
 export function getProperties(
     values: AdvancedTreePreviewProps,
     defaultProperties: Properties /* , target: Platform*/
@@ -125,7 +136,12 @@ export function getProperties(
         hidden.add("expandedIcon");
         hidden.add("collapsedIcon");
     }
+    if (values.heightMode === "auto" || values.heightMode === "fill") {
+        hidden.add("heightValue");
+        hidden.add("heightUnit");
+    }
     if (!values.showToolbar) {
+        hidden.add("toolbarTitle");
         hidden.add("showSearch");
         hidden.add("showExpandAll");
         hidden.add("showCollapseAll");
@@ -140,12 +156,19 @@ export function getProperties(
         }
     }
 
-    return defaultProperties
-        .filter(group => values.showIcons || group.caption !== "Icon Appearance")
-        .map(group => ({
-            ...group,
-            properties: group.properties?.filter(property => !hidden.has(property.key))
-        }));
+    if (!values.showCheckboxes) {
+        CHECKBOX_PROPERTIES.forEach(key => hidden.add(key));
+    } else if (values.checkboxEditable !== "conditionally") {
+        hidden.add("checkboxEditableExpression");
+    }
+
+    const filterGroup = (group: PropertyGroup): PropertyGroup => ({
+        ...group,
+        properties: group.properties?.filter(property => !hidden.has(property.key)),
+        propertyGroups: group.propertyGroups?.map(filterGroup)
+    });
+
+    return defaultProperties.filter(group => values.showIcons || group.caption !== "Icon Appearance").map(filterGroup);
 }
 
 export function check(values: AdvancedTreePreviewProps): Problem[] {
@@ -157,6 +180,22 @@ export function check(values: AdvancedTreePreviewProps): Problem[] {
             property: "selectedNodes",
             severity: "error",
             message: `Configure the Selected node objects binding as ${expectedSelectionType} to match Selection mode.`
+        });
+    }
+
+    if ((values.heightMode === "maxHeight" || values.heightMode === "fixed") && !((values.heightValue ?? 0) > 0)) {
+        problems.push({
+            property: "heightValue",
+            severity: "error",
+            message: "The height value must be greater than 0."
+        });
+    }
+
+    if (values.showCheckboxes && values.checkboxEditable === "conditionally" && !values.checkboxEditableExpression) {
+        problems.push({
+            property: "checkboxEditableExpression",
+            severity: "error",
+            message: "Configure the Editable expression, or set Editable to Default or Never."
         });
     }
 

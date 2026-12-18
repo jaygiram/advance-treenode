@@ -171,6 +171,7 @@ describe("Advanced Tree Mendix widget XML", () => {
             "Icons",
             "Icon Appearance",
             "Toolbar",
+            "Size",
             "Checkboxes",
             "Events & Actions",
             "Selection",
