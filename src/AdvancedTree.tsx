@@ -35,7 +35,6 @@ interface AcceptedDatasourceSnapshot {
 
 export function AdvancedTree(props: AdvancedTreePropsWithCheckbox): ReactElement {
     const configurationKey = JSON.stringify([
-        
         props.hierarchyMode,
         props.hierarchyMode === "association" ? props.parentAssociation?.id ?? null : null,
         props.hierarchyMode === "attribute" ? props.nodeIdStrategy : null,

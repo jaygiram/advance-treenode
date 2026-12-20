@@ -1463,7 +1463,10 @@ describe("TreeView checkbox visibility, editability and events", () => {
             assert.ok(getRow(tree.container, "b").querySelector(".advanced-tree__checkbox-placeholder"));
             // Read-only as text: shows Yes/No instead of a control.
             assert.equal(getRow(tree.container, "c").querySelector("input.advanced-tree__checkbox"), null);
-            assert.equal(getRow(tree.container, "c").querySelector(".advanced-tree__checkbox-text")?.textContent, "Yes");
+            assert.equal(
+                getRow(tree.container, "c").querySelector(".advanced-tree__checkbox-text")?.textContent,
+                "Yes"
+            );
         } finally {
             unmountTree(tree);
         }
@@ -1556,9 +1559,24 @@ describe("TreeView toolbar title and height modes", () => {
 
     it("maps each height mode to CSS variables on the grid root", () => {
         const cases: Array<[string, string | undefined, Record<string, string | null>, boolean]> = [
-            ["maxHeight", "400px", { "--advanced-tree-grid-max-height": "400px", "--advanced-tree-grid-height": null }, false],
-            ["auto", undefined, { "--advanced-tree-grid-max-height": "none", "--advanced-tree-grid-height": null }, false],
-            ["fixed", "60vh", { "--advanced-tree-grid-max-height": "none", "--advanced-tree-grid-height": "60vh" }, false],
+            [
+                "maxHeight",
+                "400px",
+                { "--advanced-tree-grid-max-height": "400px", "--advanced-tree-grid-height": null },
+                false
+            ],
+            [
+                "auto",
+                undefined,
+                { "--advanced-tree-grid-max-height": "none", "--advanced-tree-grid-height": null },
+                false
+            ],
+            [
+                "fixed",
+                "60vh",
+                { "--advanced-tree-grid-max-height": "none", "--advanced-tree-grid-height": "60vh" },
+                false
+            ],
             ["fill", undefined, { "--advanced-tree-grid-max-height": "none", "--advanced-tree-height": "100%" }, true]
         ];
 
