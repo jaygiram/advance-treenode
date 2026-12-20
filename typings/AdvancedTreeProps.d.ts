@@ -8,6 +8,7 @@ import {
     EditableValue,
     ListActionValue,
     ListAttributeValue,
+    ListExpressionValue,
     ListReferenceValue,
     ListValue,
     ListWidgetValue,
@@ -41,6 +42,14 @@ export type OpenNodeWhenEnum = "header" | "icon";
 export type IconPlacementEnum = "left" | "right" | "none";
 
 export type ToolbarActionsPositionEnum = "left" | "right";
+
+export type HeightModeEnum = "maxHeight" | "auto" | "fixed" | "fill";
+
+export type HeightUnitEnum = "pixels" | "viewport";
+
+export type CheckboxEditableEnum = "default" | "never" | "conditionally";
+
+export type CheckboxReadOnlyStyleEnum = "dataView" | "control" | "text";
 
 export type SelectionModeEnum = "single" | "multiple";
 
@@ -86,13 +95,24 @@ export interface AdvancedTreeContainerProps {
     iconColor: string;
     iconSpacing: number;
     showToolbar: boolean;
+    toolbarTitle?: DynamicValue<string>;
     showSearch: boolean;
     showExpandAll: boolean;
     showCollapseAll: boolean;
     searchPlaceholder: string;
     toolbarActionsPosition: ToolbarActionsPositionEnum;
+    heightMode: HeightModeEnum;
+    heightValue: number;
+    heightUnit: HeightUnitEnum;
     showCheckboxes: boolean;
     checkedAttribute?: ListAttributeValue<boolean>;
+    onCheckboxChange?: ListActionValue;
+    onCheckboxEnter?: ListActionValue;
+    onCheckboxLeave?: ListActionValue;
+    checkboxEditable: CheckboxEditableEnum;
+    checkboxEditableExpression?: ListExpressionValue<boolean>;
+    checkboxReadOnlyStyle: CheckboxReadOnlyStyleEnum;
+    checkboxVisible?: ListExpressionValue<boolean>;
     onClick?: ListActionValue;
     onDoubleClick?: ListActionValue;
     onSelection?: ListActionValue;
@@ -167,13 +187,24 @@ export interface AdvancedTreePreviewProps {
     iconColor: string;
     iconSpacing: number | null;
     showToolbar: boolean;
+    toolbarTitle: string;
     showSearch: boolean;
     showExpandAll: boolean;
     showCollapseAll: boolean;
     searchPlaceholder: string;
     toolbarActionsPosition: ToolbarActionsPositionEnum;
+    heightMode: HeightModeEnum;
+    heightValue: number | null;
+    heightUnit: HeightUnitEnum;
     showCheckboxes: boolean;
     checkedAttribute: string;
+    onCheckboxChange: {} | null;
+    onCheckboxEnter: {} | null;
+    onCheckboxLeave: {} | null;
+    checkboxEditable: CheckboxEditableEnum;
+    checkboxEditableExpression: string;
+    checkboxReadOnlyStyle: CheckboxReadOnlyStyleEnum;
+    checkboxVisible: string;
     onClick: {} | null;
     onDoubleClick: {} | null;
     onSelection: {} | null;

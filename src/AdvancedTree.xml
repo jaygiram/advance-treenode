@@ -316,7 +316,15 @@
         <propertyGroup caption="Toolbar">
             <property key="showToolbar" type="boolean" defaultValue="true">
                 <caption>Show toolbar</caption>
-                <description>Show the search and tree action controls.</description>
+                <description>Show the title, search and tree action controls.</description>
+            </property>
+
+            <property key="toolbarTitle" type="textTemplate" required="false">
+                <caption>Title</caption>
+                <description>
+                    Optional title shown at the start of the toolbar. It can use attributes of the surrounding
+                    data view. Leave empty for no title.
+                </description>
             </property>
 
             <property key="showSearch" type="boolean" defaultValue="true">
@@ -353,25 +361,114 @@
             </property>
         </propertyGroup>
 
-        <propertyGroup caption="Checkboxes">
-        <property key="showCheckboxes"
-          type="boolean"
-          defaultValue="true">
-    <caption>Show checkboxes</caption>
-    <description>
-        Show or hide checkboxes for tree nodes.
-    </description>
-</property>
-            <property key="checkedAttribute" type="attribute" dataSource="dataSource" required="false">
-                <caption>Checkbox state</caption>
+        <propertyGroup caption="Size">
+            <property key="heightMode" type="enumeration" defaultValue="maxHeight">
+                <caption>Height</caption>
                 <description>
-                    Optional Boolean attribute that stores whether each tree node is checked.
-                    This is independent of row selection.
+                    Max height grows with the content up to the height below, then scrolls. Fit content always shows
+                    every visible node and never scrolls inside the widget. Fixed height always uses the height below.
+                    Fill parent uses the full height of the container the widget is placed in, which needs a height.
                 </description>
-                <attributeTypes>
-                    <attributeType name="Boolean" />
-                </attributeTypes>
+                <enumerationValues>
+                    <enumerationValue key="maxHeight">Max height</enumerationValue>
+                    <enumerationValue key="auto">Fit content</enumerationValue>
+                    <enumerationValue key="fixed">Fixed height</enumerationValue>
+                    <enumerationValue key="fill">Fill parent</enumerationValue>
+                </enumerationValues>
             </property>
+
+            <property key="heightValue" type="integer" defaultValue="544">
+                <caption>Height value</caption>
+                <description>The maximum or fixed height of the scrolling area.</description>
+            </property>
+
+            <property key="heightUnit" type="enumeration" defaultValue="pixels">
+                <caption>Height unit</caption>
+                <description>Pixels, or a percentage of the browser window height.</description>
+                <enumerationValues>
+                    <enumerationValue key="pixels">Pixels</enumerationValue>
+                    <enumerationValue key="viewport">% of window height</enumerationValue>
+                </enumerationValues>
+            </property>
+        </propertyGroup>
+
+        <propertyGroup caption="Checkboxes">
+            <propertyGroup caption="General">
+                <property key="showCheckboxes" type="boolean" defaultValue="true">
+                    <caption>Show checkboxes</caption>
+                    <description>Show or hide checkboxes for tree nodes.</description>
+                </property>
+                <property key="checkedAttribute" type="attribute" dataSource="dataSource" required="false">
+                    <caption>Checkbox state</caption>
+                    <description>
+                        Optional Boolean attribute that stores whether each tree node is checked.
+                        This is independent of row selection.
+                    </description>
+                    <attributeTypes>
+                        <attributeType name="Boolean" />
+                    </attributeTypes>
+                </property>
+            </propertyGroup>
+
+            <propertyGroup caption="Events">
+                <property key="onCheckboxChange" type="action" dataSource="dataSource" required="false">
+                    <caption>On change</caption>
+                    <description>
+                        Run this action after a node's checkbox is changed. The node is the action's context.
+                    </description>
+                </property>
+                <property key="onCheckboxEnter" type="action" dataSource="dataSource" required="false">
+                    <caption>On enter</caption>
+                    <description>Run this action when a node's checkbox receives focus.</description>
+                </property>
+                <property key="onCheckboxLeave" type="action" dataSource="dataSource" required="false">
+                    <caption>On leave</caption>
+                    <description>Run this action when a node's checkbox loses focus.</description>
+                </property>
+            </propertyGroup>
+
+            <propertyGroup caption="Editability">
+                <property key="checkboxEditable" type="enumeration" defaultValue="default">
+                    <caption>Editable</caption>
+                    <description>
+                        Default follows the access rules of the Checkbox state attribute. Never always makes the
+                        checkboxes read-only. Conditionally uses the expression below for each node.
+                    </description>
+                    <enumerationValues>
+                        <enumerationValue key="default">Default</enumerationValue>
+                        <enumerationValue key="never">Never</enumerationValue>
+                        <enumerationValue key="conditionally">Conditionally</enumerationValue>
+                    </enumerationValues>
+                </property>
+                <property key="checkboxEditableExpression" type="expression" dataSource="dataSource" required="false">
+                    <caption>Editable expression</caption>
+                    <description>The checkbox of a node is editable when this expression returns true.</description>
+                    <returnType type="Boolean" />
+                </property>
+                <property key="checkboxReadOnlyStyle" type="enumeration" defaultValue="dataView">
+                    <caption>Read-only style</caption>
+                    <description>
+                        How a read-only checkbox is shown. Based on data view and Control show a disabled checkbox.
+                        Text shows Yes or No.
+                    </description>
+                    <enumerationValues>
+                        <enumerationValue key="dataView">Based on data view (Control)</enumerationValue>
+                        <enumerationValue key="control">Control</enumerationValue>
+                        <enumerationValue key="text">Text</enumerationValue>
+                    </enumerationValues>
+                </property>
+            </propertyGroup>
+
+            <propertyGroup caption="Visibility">
+                <property key="checkboxVisible" type="expression" dataSource="dataSource" required="false">
+                    <caption>Visible</caption>
+                    <description>
+                        Optional. The checkbox of a node is shown when this expression returns true. Leave empty to
+                        always show it. The space of a hidden checkbox is kept so nodes stay aligned.
+                    </description>
+                    <returnType type="Boolean" />
+                </property>
+            </propertyGroup>
         </propertyGroup>
 
         <propertyGroup caption="Events &amp; Actions">

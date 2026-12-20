@@ -1435,3 +1435,163 @@ describe("TreeView independent checkboxes and hierarchy resizing", () => {
         }
     });
 });
+
+describe("TreeView checkbox visibility, editability and events", () => {
+    const records: readonly FlatTreeRecord[] = [
+        { id: "a", parentId: null, label: "Alpha", disabled: false },
+        { id: "b", parentId: null, label: "Beta", disabled: false },
+        { id: "c", parentId: null, label: "Gamma", disabled: false }
+    ];
+    const stateById: Record<string, { visible: boolean; editable: boolean; readOnlyStyle: "control" | "text" }> = {
+        a: { visible: true, editable: true, readOnlyStyle: "control" },
+        b: { visible: false, editable: true, readOnlyStyle: "control" },
+        c: { visible: true, editable: false, readOnlyStyle: "text" }
+    };
+
+    it("hides, keeps aligned, and renders read-only checkboxes per node", () => {
+        const tree = mountTree(createEngine(records), {
+            layout: "grid",
+            showIcons: false,
+            checkedNodeIds: new Set(["c"]),
+            getCheckboxState: (node: { id: string }) => stateById[node.id]
+        });
+
+        try {
+            assert.ok(getRow(tree.container, "a").querySelector("input.advanced-tree__checkbox"));
+            // Hidden: no input, but a placeholder keeps the columns aligned.
+            assert.equal(getRow(tree.container, "b").querySelector("input.advanced-tree__checkbox"), null);
+            assert.ok(getRow(tree.container, "b").querySelector(".advanced-tree__checkbox-placeholder"));
+            // Read-only as text: shows Yes/No instead of a control.
+            assert.equal(getRow(tree.container, "c").querySelector("input.advanced-tree__checkbox"), null);
+            assert.equal(
+                getRow(tree.container, "c").querySelector(".advanced-tree__checkbox-text")?.textContent,
+                "Yes"
+            );
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("renders a read-only checkbox as a disabled control and ignores changes to it", () => {
+        const changes: string[] = [];
+        const tree = mountTree(createEngine(records), {
+            layout: "grid",
+            showIcons: false,
+            checkedNodeIds: new Set(),
+            getCheckboxState: () => ({ visible: true, editable: false, readOnlyStyle: "control" }),
+            onCheckedChange: (change: { node: { id: string } }) => changes.push(change.node.id)
+        });
+
+        try {
+            const checkbox = getRow(tree.container, "a").querySelector("input.advanced-tree__checkbox");
+            assert.ok(checkbox instanceof dom.window.HTMLInputElement);
+            assert.equal(checkbox.disabled, true);
+            click(checkbox);
+            assert.deepEqual(changes, []);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("reports checkbox enter and leave for the node whose checkbox gained or lost focus", () => {
+        const events: string[] = [];
+        const tree = mountTree(createEngine(records), {
+            layout: "grid",
+            showIcons: false,
+            checkedNodeIds: new Set(),
+            onCheckboxFocus: (node: { id: string }) => events.push(`enter:${node.id}`),
+            onCheckboxBlur: (node: { id: string }) => events.push(`leave:${node.id}`)
+        });
+
+        try {
+            const first = getRow(tree.container, "a").querySelector("input.advanced-tree__checkbox");
+            const second = getRow(tree.container, "b").querySelector("input.advanced-tree__checkbox");
+            assert.ok(first instanceof dom.window.HTMLInputElement);
+            assert.ok(second instanceof dom.window.HTMLInputElement);
+            focus(first);
+            focus(second);
+            assert.deepEqual(events, ["enter:a", "leave:a", "enter:b"]);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+});
+
+describe("TreeView toolbar title and height modes", () => {
+    const records: readonly FlatTreeRecord[] = [
+        { id: "a", parentId: null, label: "Alpha", disabled: false },
+        { id: "b", parentId: null, label: "Beta", disabled: false }
+    ];
+
+    it("shows the title at the start of the toolbar, even with no other controls", () => {
+        const tree = mountTree(createEngine(records), {
+            layout: "grid",
+            showSearch: false,
+            showExpandAll: false,
+            showCollapseAll: false,
+            toolbarTitle: "  Bill of materials  "
+        });
+
+        try {
+            const title = tree.container.querySelector(".advanced-tree__toolbar > .advanced-tree__toolbar-title");
+            assert.equal(title?.textContent, "Bill of materials");
+            assert.equal(tree.container.querySelector(".advanced-tree__toolbar")?.firstElementChild, title);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("renders no toolbar when the title is empty and all controls are off", () => {
+        const tree = mountTree(createEngine(records), {
+            layout: "grid",
+            showSearch: false,
+            showExpandAll: false,
+            showCollapseAll: false,
+            toolbarTitle: "   "
+        });
+
+        try {
+            assert.equal(tree.container.querySelector(".advanced-tree__toolbar"), null);
+        } finally {
+            unmountTree(tree);
+        }
+    });
+
+    it("maps each height mode to CSS variables on the grid root", () => {
+        const cases: Array<[string, string | undefined, Record<string, string | null>, boolean]> = [
+            [
+                "maxHeight",
+                "400px",
+                { "--advanced-tree-grid-max-height": "400px", "--advanced-tree-grid-height": null },
+                false
+            ],
+            [
+                "auto",
+                undefined,
+                { "--advanced-tree-grid-max-height": "none", "--advanced-tree-grid-height": null },
+                false
+            ],
+            [
+                "fixed",
+                "60vh",
+                { "--advanced-tree-grid-max-height": "none", "--advanced-tree-grid-height": "60vh" },
+                false
+            ],
+            ["fill", undefined, { "--advanced-tree-grid-max-height": "none", "--advanced-tree-height": "100%" }, true]
+        ];
+
+        for (const [heightMode, height, expected, fill] of cases) {
+            const tree = mountTree(createEngine(records), { layout: "grid", heightMode, height });
+            try {
+                const root = tree.container.querySelector<HTMLElement>(".advanced-tree__grid");
+                assert.ok(root);
+                for (const [name, value] of Object.entries(expected)) {
+                    assert.equal(root.style.getPropertyValue(name) || null, value, `${heightMode} ${name}`);
+                }
+                assert.equal(root.classList.contains("advanced-tree__grid--fill"), fill, `${heightMode} fill class`);
+            } finally {
+                unmountTree(tree);
+            }
+        }
+    });
+});

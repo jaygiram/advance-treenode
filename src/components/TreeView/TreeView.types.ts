@@ -22,6 +22,16 @@ export interface TreeSelectionChange<TMetadata = unknown, TSource = unknown> {
     type: "select" | "deselect";
 }
 
+/** Per-node checkbox presentation, resolved by the host (visibility, editability and read-only style). */
+export type TreeHeightMode = "maxHeight" | "auto" | "fixed" | "fill";
+
+export interface TreeCheckboxState {
+    visible: boolean;
+    editable: boolean;
+    /** How a non-editable checkbox is drawn: a disabled control or Yes/No text. */
+    readOnlyStyle: "control" | "text";
+}
+
 export interface TreeCheckedChange<TMetadata = unknown, TSource = unknown> {
     nodeIds: string[];
     node: TreeNode<TMetadata, TSource>;
@@ -69,6 +79,13 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
     iconColor?: string;
     iconSpacing?: number;
     showToolbar?: boolean;
+    /** Optional title shown at the start of the toolbar. */
+    toolbarTitle?: string;
+    /** "maxHeight": grow up to `height`, then scroll. "auto": fit content. "fixed": exactly `height`.
+     *  "fill": fill the parent's height. Defaults to "maxHeight". */
+    heightMode?: TreeHeightMode;
+    /** CSS length used by the "maxHeight" and "fixed" modes, for example "544px" or "60vh". */
+    height?: string;
     showSearch?: boolean;
     showExpandAll?: boolean;
     showCollapseAll?: boolean;
@@ -81,10 +98,13 @@ export interface TreeViewProps<TMetadata = unknown, TSource = unknown> {
     /** When provided, the tree is controlled: these node ids are the selection, the engine's own selection
      *  state is ignored for display and clicks only report the requested change via onSelectionChange. */
     selectedNodeIds?: ReadonlySet<string>;
-onSelectionChange?: (change: TreeSelectionChange<TMetadata, TSource>) => void;
-showCheckboxes?: boolean;
-checkedNodeIds?: ReadonlySet<string>;
-onCheckedChange?: (change: TreeCheckedChange<TMetadata, TSource>) => void;
+    onSelectionChange?: (change: TreeSelectionChange<TMetadata, TSource>) => void;
+    showCheckboxes?: boolean;
+    getCheckboxState?: (node: TreeNode<TMetadata, TSource>) => TreeCheckboxState;
+    onCheckboxFocus?: (node: TreeNode<TMetadata, TSource>) => void;
+    onCheckboxBlur?: (node: TreeNode<TMetadata, TSource>) => void;
+    checkedNodeIds?: ReadonlySet<string>;
+    onCheckedChange?: (change: TreeCheckedChange<TMetadata, TSource>) => void;
     enableHierarchyColumnResize?: boolean;
     hierarchyColumnDefaultWidth?: number;
     hierarchyColumnMinWidth?: number;
@@ -119,6 +139,9 @@ export interface TreeNodeRowProps<TMetadata = unknown, TSource = unknown> {
     rowRef: RefCallback<HTMLDivElement>;
     selected?: boolean;
     showCheckbox?: boolean;
+    checkboxState?: TreeCheckboxState;
+    onCheckboxFocus?: () => void;
+    onCheckboxBlur?: () => void;
     setSize: number;
     tabIndex: number;
     searchQuery?: string;
